@@ -147,6 +147,7 @@ function Home() {
             <li><a href="https://character-writing-support.sesns365.chatgpt.site/" target="_blank" rel="noreferrer">生字書寫練習網</a></li>
             <li><a href="https://www.facebook.com/permalink.php?story_fbid=pfbid02zpJqL52RJ2F4FfZDu5auKUDYhYcJiAZyfrMksfRbEB8EFFH73ZYPNR8gAWad9qbCl&id=100064580897994" target="_blank" rel="noreferrer">MSJ生字書寫計畫程序作業本</a></li>
             <li><a href="https://shengzi-resource-map.chiutzu.chatgpt.site/" target="_blank" rel="noreferrer">國字生字資源地圖</a></li>
+            <li><a href="https://courses.dale.nthu.edu.tw/repo/14218" target="_blank" rel="noreferrer">識字方舟-備課表單</a></li>
           </ul>
         </details>
         <p>由特工 365 製作・<a href={`${BASE}licenses/moe-standard-kai.txt`} target="_blank" rel="noreferrer">字型與筆順資料：中華民國教育部</a>・僅供教學，非營利使用</p>
