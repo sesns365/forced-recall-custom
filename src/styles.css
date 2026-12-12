@@ -556,3 +556,6 @@ html[data-theme='dark'] .reminder-item.soon { background: #082f49; border-color:
 .field-inline { grid-template-columns: auto auto 1fr; align-items: center; column-gap: 8px; }
 .field-inline input { width: auto; }
 @media (max-width: 600px) { .field-inline { grid-template-columns: 1fr; } }
+
+.pin-gate input { width: 10em; }
+.pin-gate h2 { margin: 0; }

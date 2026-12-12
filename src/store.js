@@ -36,10 +36,17 @@ export const clearDone = (key) => localStorage.removeItem(DONE + key);
 // 這台裝置練過的練習頁（保留／追蹤測驗可以直接選）
 const SEEN = 'recall-custom:seen';
 export const loadSeen = () => read(SEEN, []).filter((l) => l && l.key && Array.isArray(l.entries));
-export function rememberLesson(key, label, entries) {
+export function rememberLesson(key, label, entries, code) {
   const rest = loadSeen().filter((l) => l.key !== key);
-  write(SEEN, [{ key, label, entries, at: new Date().toISOString() }, ...rest].slice(0, 40));
+  write(SEEN, [{ key, label, entries, code, at: new Date().toISOString() }, ...rest].slice(0, 40));
 }
+export const forgetLesson = (key) => write(SEEN, loadSeen().filter((l) => l.key !== key));
+
+// 練習到一半的狀態（每個練習頁、每個代號各自一份），回首頁或關掉再開都能接著練
+const STATE = 'recall-custom:state:';
+export const loadPracticeState = (key) => read(STATE + key, null);
+export const savePracticeState = (key, state) => write(STATE + key, state);
+export const clearPracticeState = (key) => { try { localStorage.removeItem(STATE + key); } catch { /* 略過 */ } };
 
 // 老師設定（這台裝置）：分享練習頁時一起放進連結
 const SETTINGS = 'recall-custom:settings';

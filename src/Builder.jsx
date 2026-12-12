@@ -301,7 +301,7 @@ export default function Builder({ initial, onPractice }) {
         <label className="field field-inline">
           教學日期
           <input type="date" value={list.taughtAt || ''} onChange={(e) => setList({ ...list, taughtAt: e.target.value || undefined, testsDone: undefined })} />
-          <span className="hint">第一次分享、下載或練習時自動填上；老師專區依這天提醒一週後、兩週後測驗。</span>
+          <span className="hint">不用填：第一次分享、下載或練習時會自動填今天。只有實際上課日不是那天時才需要改；老師專區依這天提醒一週後、兩週後測驗。</span>
         </label>
       </section>
 

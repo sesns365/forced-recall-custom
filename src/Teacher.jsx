@@ -79,7 +79,7 @@ function Settings() {
       )}
       <label className="field">
         老師密碼（數字，可空白）
-        <input inputMode="numeric" value={s.pin} placeholder="不設定" onChange={(e) => change({ pin: e.target.value.replace(/\D/g, '').slice(0, 8) })} />
+        <input inputMode="numeric" value={s.pin} placeholder="不設定" onChange={(e) => { sessionStorage.setItem('recall-custom:gateOk', '1'); change({ pin: e.target.value.replace(/\D/g, '').slice(0, 8) }); }} />
       </label>
       <p className="hint">設定存在這台裝置，分享練習頁時會一起放進連結。學生裝置要從練習畫面進「老師專區」（匯出、批改）時，需輸入這組密碼。改了設定要重新分享連結。</p>
       {saved && <p className="message" role="status">已儲存</p>}

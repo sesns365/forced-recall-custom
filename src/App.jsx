@@ -5,7 +5,7 @@ import Teacher from './Teacher.jsx';
 import { TestRunner } from './Test.jsx';
 import { loadParts } from './data.js';
 import { DEFAULT_SETTINGS, DELAYS, TEST_MODES, targetOf, toLesson, hashText } from './logic.js';
-import { loadLists, getList, deleteList, loadSettings, loadSeat, saveSeat, rememberLesson } from './store.js';
+import { loadLists, getList, deleteList, loadSettings, loadSeat, saveSeat, rememberLesson, loadSeen, forgetLesson, loadDone } from './store.js';
 import { getActiveTest, setActiveTest } from './records.js';
 import { encodeList, decodeList } from './share.js';
 import { embedded } from './embedded.js';
@@ -67,16 +67,29 @@ async function practiceOnThisDevice(list) {
   goto(`#/p/${await encodeList(list, teacherSettings())}/t`);
 }
 
-// 進老師專區：學生裝置有密碼時要先輸入
-function enterTeacher() {
-  const pin = localStorage.getItem(GATE_KEY) || teacherSettings().pin;
-  if (pin && sessionStorage.getItem(GATE_OK) !== '1') {
-    const typed = window.prompt('請輸入老師密碼');
-    if (typed === null) return;
-    if (typed !== pin) { window.alert('密碼不正確'); return; }
-    sessionStorage.setItem(GATE_OK, '1');
+// 老師密碼：老師在這台設定的，或學生裝置從連結記住的。設了密碼，建立／編輯練習頁與老師專區都要先輸入（這次開啟只要輸入一次）
+const pinOf = () => teacherSettings().pin || localStorage.getItem(GATE_KEY) || '';
+const locked = () => Boolean(pinOf()) && sessionStorage.getItem(GATE_OK) !== '1';
+const enterTeacher = () => goto('#/t');
+
+function PinGate({ onOk }) {
+  const [typed, setTyped] = useState('');
+  const [wrong, setWrong] = useState(false);
+  function check() {
+    if (typed === pinOf()) { sessionStorage.setItem(GATE_OK, '1'); onOk(); } else setWrong(true);
   }
-  goto('#/t');
+  return (
+    <section className="box pin-gate">
+      <h2>老師功能</h2>
+      <p className="hint">建立、編輯練習頁與老師專區需要老師密碼。</p>
+      <div className="row left">
+        <input type="password" inputMode="numeric" autoComplete="off" value={typed} placeholder="老師密碼" aria-label="老師密碼" onChange={(e) => { setTyped(e.target.value); setWrong(false); }} onKeyDown={(e) => e.key === 'Enter' && check()} />
+        <button type="button" className="primary" onClick={check}>確定</button>
+        <button type="button" onClick={() => goto('#/')}>回首頁</button>
+      </div>
+      {wrong && <p className="warn">密碼不正確</p>}
+    </section>
+  );
 }
 
 function SeatInput({ seat, onChange }) {
@@ -102,8 +115,38 @@ function AskSeat({ label, onDone }) {
   );
 }
 
-function Home() {
+// 這台裝置最近練過的練習頁（學生從連結開過的），可以直接接著練
+function Recent({ seat }) {
+  const [seen, setSeen] = useState(() => loadSeen().filter((l) => l.code));
+  if (!seen.length) return null;
+  return (
+    <section className="box">
+      <h2>最近練習（這台裝置{seat ? `・代號 ${seat}` : ''}）</h2>
+      <div className="home-grid">
+        {seen.map((l) => {
+          const done = seat ? loadDone(`${l.key}:${seat}`) : new Set();
+          const chars = l.entries.map(targetOf);
+          const n = chars.filter((c) => done.has(c)).length;
+          return (
+            <article key={l.key} className="home-card">
+              <h3>{l.label}</h3>
+              <p className="home-chars kai">{chars.map((c) => (done.has(c) ? `${c}✓` : c)).join(' ')}</p>
+              {seat && <p className="hint">已完成 {n}／{chars.length} 字</p>}
+              <div className="row left">
+                <button type="button" className="primary" onClick={() => goto(`#/p/${l.code}`)}>{n && n < chars.length ? '接著練' : '練習'}</button>
+                <button type="button" className="small" onClick={() => { forgetLesson(l.key); setSeen(loadSeen().filter((x) => x.code)); }}>從清單移除</button>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function Home({ seat }) {
   const [lists, setLists] = useState(loadLists);
+  const [unlocked, setUnlocked] = useState(() => !locked());
   function remove(l) {
     if (!window.confirm(`刪除練習頁「${l.title || '未命名'}」？`)) return;
     deleteList(l.id);
@@ -120,9 +163,26 @@ function Home() {
             <button type="button" className="primary big" onClick={() => goto('#/edit/new')}>＋ 建立練習頁</button>
             <button type="button" className="big" onClick={enterTeacher}>老師專區</button>
           </div>
+          {!pinOf() && <p className="hint">這台裝置也給學生用的話，建議到「老師專區 → 老師設定」設老師密碼，學生就不能建立、編輯或刪除練習頁。</p>}
         </div>
       </section>
-      {lists.length > 0 && (
+      <Recent seat={seat} />
+      {lists.length > 0 && !unlocked && (
+        <section className="box">
+          <h2>老師的練習頁（這台裝置）</h2>
+          <div className="home-grid">
+            {lists.map((l) => (
+              <article key={l.id} className="home-card">
+                <h3>{l.title || '未命名練習頁'}</h3>
+                <p className="home-chars kai">{l.items.map(targetOf).join(' ')}</p>
+                <div className="row left"><button type="button" className="primary" onClick={() => practiceOnThisDevice(l)}>練習</button></div>
+              </article>
+            ))}
+          </div>
+          <PinGate onOk={() => setUnlocked(true)} />
+        </section>
+      )}
+      {lists.length > 0 && unlocked && (
         <section className="box">
           <h2>我的練習頁（這台裝置）</h2>
           <div className="home-grid">
@@ -177,7 +237,7 @@ function PracticePage({ code, fromTeacher, seat, onSeat, onStartTest }) {
         setState({ list, ...built });
         document.title = `${list.title || '強制回憶寫字'}｜練習`;
         if (!fromTeacher) {
-          rememberLesson(hashText(code), built.lesson.label, built.lesson.entries);
+          rememberLesson(hashText(code), built.lesson.label, built.lesson.entries, code);
           if (list.settings.pin) localStorage.setItem(GATE_KEY, list.settings.pin);
         }
       })
@@ -191,7 +251,7 @@ function PracticePage({ code, fromTeacher, seat, onSeat, onStartTest }) {
     <main>
       <header>
         <div className="head-left">
-          {fromTeacher && <button type="button" className="back" onClick={() => window.history.back()}>返回</button>}
+          {!embedded() && <button type="button" className="back" onClick={() => goto('#/')}>首頁</button>}
           <h1>{state?.list.title || '強制回憶寫字'}</h1>
         </div>
         <div className="head-tools">
@@ -262,6 +322,7 @@ export default function App() {
   const route = useRoute();
   const [seat, setSeat] = useState(loadSeat);
   const [activeTest, setActive] = useState(getActiveTest);
+  const [, setGateTick] = useState(0);
 
   const changeSeat = (v) => { setSeat(v); saveSeat(v); };
   function startTest(test) { setActiveTest(test); setActive(test); }
@@ -308,7 +369,8 @@ export default function App() {
 
   const editing = route.page === 'edit';
   const teacher = route.page === 'teacher';
-  const initial = editing ? (getList(route.id) ?? newList()) : null;
+  const gated = (editing || teacher) && locked();
+  const initial = editing && !gated ? (getList(route.id) ?? newList()) : null;
   const title = editing ? (route.id === 'new' ? '建立練習頁' : '編輯練習頁') : teacher ? '老師專區' : '強制回憶寫字・自選生字';
   return (
     <main className="teacher">
@@ -325,9 +387,10 @@ export default function App() {
         </div>
       </header>
       <div className="panel">
-        {editing && <Builder key={initial.id} initial={initial} onPractice={practiceOnThisDevice} />}
-        {teacher && <Teacher onStartTest={startTest} offline={Boolean(embedded())} />}
-        {!editing && !teacher && <Home />}
+        {gated && <PinGate onOk={() => setGateTick((n) => n + 1)} />}
+        {!gated && editing && <Builder key={initial.id} initial={initial} onPractice={practiceOnThisDevice} />}
+        {!gated && teacher && <Teacher onStartTest={startTest} offline={Boolean(embedded())} />}
+        {!editing && !teacher && <Home seat={seat} />}
       </div>
     </main>
   );

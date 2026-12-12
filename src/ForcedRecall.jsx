@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import StepStrip from './StepStrip.jsx';
 import { useZhuyinEngine } from './ZhuyinText.jsx';
 import { LearnStep, PartsStep, ObserveStep, RecallStep, CheckStep, useStroke } from './Steps.jsx';
 import { ATTEMPTS, MAX_ROUNDS, targetOf, partsFor } from './logic.js';
-import { loadDone, saveDone, clearDone } from './store.js';
+import { loadDone, saveDone, clearDone, loadPracticeState, savePracticeState, clearPracticeState } from './store.js';
 import { addSession } from './records.js';
 
 // 五大步驟：① 讀 → ② 拆（部件＋口訣）→ ③ 看（記住字形）→ ④ 蓋（遮住寫 4 遍，中間不回饋）→ ⑤ 對（核對、訂正）
@@ -26,14 +26,29 @@ export default function ForcedRecall({
     if (!p.length) return [];
     return order === 'rotate' ? p : [p[0]];
   };
+  // 練到一半的狀態：同一個練習頁、同一個代號接著練（寫法改了就重新開始這一批）
+  const [saved] = useState(() => {
+    const st = loadPracticeState(progressKey);
+    const d = loadDone(progressKey);
+    const ok = st && st.order === order && Array.isArray(st.batch) && st.batch.length
+      && st.batch.every((i) => Number.isInteger(i) && i >= 0 && i < entries.length && !d.has(charOf(i)))
+      && ['learn', 'parts', 'observe', 'recall', 'check'].includes(st.phase) && st.pos < st.batch.length;
+    return ok ? st : null;
+  });
   // 目前這一批的字（逐字：1 個；輪流寫：全部未完成的字）
-  const [batch, setBatch] = useState(() => firstBatch(loadDone(progressKey)));
-  const [phase, setPhase] = useState(() => (firstBatch(loadDone(progressKey)).length ? 'learn' : 'done'));
-  const [pos, setPos] = useState(0); // 在這一批的第幾個字
-  const [r, setR] = useState(0); // 輪流寫：第幾輪（0～3）
-  const [attempts, setAttempts] = useState({}); // 字 → 4 遍
-  const [rounds, setRounds] = useState({}); // 字 → 第幾輪練習（1 開始）
-  const [relearnNext, setRelearnNext] = useState([]);
+  const [batch, setBatch] = useState(() => saved?.batch ?? firstBatch(loadDone(progressKey)));
+  const [phase, setPhase] = useState(() => saved?.phase ?? (firstBatch(loadDone(progressKey)).length ? 'learn' : 'done'));
+  const [pos, setPos] = useState(saved?.pos ?? 0); // 在這一批的第幾個字
+  const [r, setR] = useState(saved?.r ?? 0); // 輪流寫：第幾輪（0～3）
+  const [attempts, setAttempts] = useState(saved?.attempts ?? {}); // 字 → 4 遍
+  const [rounds, setRounds] = useState(saved?.rounds ?? {}); // 字 → 第幾輪練習（1 開始）
+  const [relearnNext, setRelearnNext] = useState(saved?.relearnNext ?? []);
+
+  // 每一步都存起來（字跡也存，回來時已寫的遍數不會不見）
+  useEffect(() => {
+    if (phase === 'done') clearPracticeState(progressKey);
+    else savePracticeState(progressKey, { order, batch, phase, pos, r, attempts, rounds, relearnNext });
+  }, [progressKey, order, batch, phase, pos, r, attempts, rounds, relearnNext]);
   const [message, setMessage] = useState('');
 
   const idx = batch[pos];
@@ -125,6 +140,7 @@ export default function ForcedRecall({
 
   function restart() {
     clearDone(progressKey);
+    clearPracticeState(progressKey);
     const fresh = new Set();
     setDone(fresh);
     setRounds({});
