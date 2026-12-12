@@ -16,9 +16,15 @@
 
 學生打開連結先輸入代號，練習紀錄（每一遍字跡、自我檢核、看範字次數）存在學生的裝置，不上傳、不存姓名。
 
+## 學生畫面
+
+- 上方是五大步驟進度列（讀、拆、看、蓋、對），做完的打勾。
+- 語詞與句子用字嗨注音標楷（Bpmf Zihi Kai Std）加注音：破音字依 bpmfvs 詞庫＋特工365補充詞庫自動判斷（規則同 sesns365/zhuyin-font-embed），練習的語詞用課本／老師給的注音；「一」「不」依教育部規則變調。回想時目標字遮成＿＿，句中相同的字遮成○。
+- 右上角 ⚙：句子注音開關、外觀（預設、護眼米黃、深色、高對比），存在這台裝置。
+
 ## 老師專區（首頁「老師專區」，學生畫面右上角「老師」）
 
-- 老師設定：筆順動畫速度（慢／正常／快，學生看筆順時也可自己切換）、筆畫報讀（預設關閉；開啟後看筆順時一筆一筆念「一，橫；二，豎……」，跟著寫時念下一筆）、練完是否接隨堂測驗與測驗方式、老師密碼。設定會放進分享連結。
+- 老師設定：語詞與句子注音（預設開）、筆順動畫速度（慢／正常／快，學生看筆順時也可自己切換）、筆畫報讀（預設關閉；開啟後看筆順時一筆一筆念「一，橫；二，豎……」，跟著寫時念下一筆）、練完是否接隨堂測驗與測驗方式、老師密碼。設定會放進分享連結。
 - 保留／追蹤測驗：產生全班測驗連結（立即、一週後、兩週後；老師唸題、平板唸題、看注音寫字），或在這台裝置直接開始。測驗中畫面鎖定，老師按住 3 秒才能中途結束。
 - 批改測驗（○ △ × 空白）、匯出這台裝置的紀錄（ZIP：CSV＋字跡）、匯入合併多台裝置的匯出。
 
@@ -32,10 +38,10 @@
 
 - 課本語詞、注音、例句：`resources/source/`（來自自由練字板）
 - 部件：自動拆分來自 makemeahanzi 的部件資料；「字」從心生的 24 字使用手工部件與口訣（`resources/source/parts-handmade.json`）。
-- 修改資料後執行 `python3 tools/build_data.py`（需要 `pip install fonttools brotli`），會重新產生 `public/data/` 與 `public/fonts/`，再提交。推送到 `main` 後 GitHub Actions 會自動建置發布。
+- 修改資料後執行 `python3 tools/build_data.py`、`python3 tools/build_zhuyin.py`（需要 `pip install fonttools brotli`），會重新產生 `public/data/` 與 `public/fonts/`，再提交。推送到 `main` 後 GitHub Actions 會自動建置發布。
 - `npm test`：邏輯測試。
 - `npm run build` 會產生網站（`dist/`）和離線版樣板（`dist/offline/offline.html`，由 `vite.offline.config.js` 建置），「下載 HTML 檔」會把練習資料放進這個樣板。
 
 ## 資料與授權
 
-字型與筆順資料來自中華民國教育部，僅供教學、非營利使用，全文見 `public/licenses/`。部件資料來自 makemeahanzi（LGPL）。筆畫名稱資料來自自由練字板。筆順動畫使用 Hanzi Writer（MIT）。
+字型與筆順資料來自中華民國教育部，僅供教學、非營利使用，全文見 `public/licenses/`。部件資料來自 makemeahanzi（LGPL）。注音字型為字嗨注音標楷（Bpmf Zihi Kai Std，SIL OFL 1.1）；破音字詞庫來自 bpmfvs（Apache 2.0）與特工365補充詞庫（MIT）。筆畫名稱資料來自自由練字板。筆順動畫使用 Hanzi Writer（MIT）。

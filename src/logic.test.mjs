@@ -70,11 +70,11 @@ test('分享碼：打包再解開內容不變；老師改的部件覆蓋自動�
     ],
   };
   const back = unpackList(JSON.parse(JSON.stringify(packList(list))));
-  assert.deepEqual(back.settings, { narrate: false, quiz: true, quizMode: 'teacher', pin: '', speed: 'normal' });
+  assert.deepEqual(back.settings, { narrate: false, quiz: true, quizMode: 'teacher', pin: '', speed: 'normal', zhuyin: true });
   delete back.settings;
   assert.deepEqual(back, list);
-  const withSettings = unpackList(JSON.parse(JSON.stringify(packList(list, { narrate: true, quiz: true, quizMode: 'zhuyin', pin: '1234', speed: 'slow' }))));
-  assert.deepEqual(withSettings.settings, { narrate: true, quiz: true, quizMode: 'zhuyin', pin: '1234', speed: 'slow' });
+  const withSettings = unpackList(JSON.parse(JSON.stringify(packList(list, { narrate: true, quiz: true, quizMode: 'zhuyin', pin: '1234', speed: 'slow', zhuyin: false }))));
+  assert.deepEqual(withSettings.settings, { narrate: true, quiz: true, quizMode: 'zhuyin', pin: '1234', speed: 'slow', zhuyin: false });
   const auto = { 究: { parts: [{ label: 'x', strokes: [0] }], mnemonic: 'x' }, 山: { parts: [{ label: '凵', strokes: [1, 2] }] } };
   const { lesson, parts } = toLesson(back, auto);
   assert.equal(lesson.entries.length, 3);
@@ -91,4 +91,19 @@ test('匯出 CSV 與合併：同一筆紀錄不重複', () => {
   const merged = mergeExports([file, file]);
   assert.equal(merged.rowCount, 1);
   assert.ok(CSV_HEADER.startsWith('type'));
+});
+
+import { makeZhuyin } from './zhuyin.js';
+import { readFileSync } from 'node:fs';
+test('句子注音：破音字依詞庫選讀音，語詞讀音可鎖定，一不變調', () => {
+  const data = JSON.parse(readFileSync(new URL('../public/data/poyin.json', import.meta.url), 'utf8'));
+  const z = makeZhuyin(data);
+  const vs = (s, locks) => z.annotate(s, locks).map((u) => u.vs ?? '').join(',');
+  assert.equal(z.annotate('小樹長大了')[2].vs, 1);
+  assert.equal(z.annotate('頭髮很長')[3].vs, 0);
+  assert.equal(z.annotate('一個人')[0].vs, 1);
+  assert.equal(z.annotate('不要')[0].vs, 1);
+  assert.equal(z.readingIndex('長', 'ㄓㄤˇ'), 1);
+  assert.equal(z.annotate('長', { 0: 2 })[0].vs, 2);
+  assert.ok(vs('今天天氣很好'));
 });

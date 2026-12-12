@@ -327,7 +327,7 @@ export function partsProblem(partList, strokeCount) {
 // 格式：{ v:1, t: 標題, e: [[語詞, 注音, 目標字位置, 挖空句, 部件?, 口訣?]], s: 練習設定 }
 // 練習設定 s：{ n: 筆畫報讀 1/0, q: 隨堂測驗方式（'' 表示不測）, k: 老師密碼 }
 // 部件只有老師改過才放進去：[[名稱, 筆畫...], ...]；null 代表不拆
-export const DEFAULT_SETTINGS = { narrate: false, quiz: true, quizMode: 'teacher', pin: '', speed: 'normal' };
+export const DEFAULT_SETTINGS = { narrate: false, quiz: true, quizMode: 'teacher', pin: '', speed: 'normal', zhuyin: true };
 // 筆順動畫速度：每一筆的畫出速度、筆與筆之間的停頓（毫秒）
 export const SPEEDS = { slow: { label: '慢', stroke: 0.4, gap: 1000 }, normal: { label: '正常', stroke: 0.8, gap: 600 }, fast: { label: '快', stroke: 1.4, gap: 300 } };
 
@@ -337,13 +337,14 @@ export function packSettings(st = DEFAULT_SETTINGS) {
   out.q = st.quiz ? st.quizMode || 'teacher' : '';
   if (st.pin) out.k = String(st.pin);
   if (st.speed && st.speed !== 'normal' && SPEEDS[st.speed]) out.p = st.speed;
+  if (st.zhuyin === false) out.z = 0;
   return out;
 }
 
 export function unpackSettings(s) {
   if (!s || typeof s !== 'object') return { ...DEFAULT_SETTINGS };
   const mode = TEST_MODES.some(([m]) => m === s.q) ? s.q : '';
-  return { narrate: s.n === 1, quiz: Boolean(mode), quizMode: mode || 'teacher', pin: typeof s.k === 'string' ? s.k : '', speed: SPEEDS[s.p] ? s.p : 'normal' };
+  return { narrate: s.n === 1, quiz: Boolean(mode), quizMode: mode || 'teacher', pin: typeof s.k === 'string' ? s.k : '', speed: SPEEDS[s.p] ? s.p : 'normal', zhuyin: s.z !== 0 };
 }
 
 export function packList(list, settings) {

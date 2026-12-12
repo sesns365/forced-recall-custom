@@ -45,3 +45,7 @@ export function hasStrokes(char) {
   if (!hasCache.has(char)) hasCache.set(char, loadStrokes(char).then(() => true, () => false));
   return hasCache.get(char);
 }
+
+// 破音字資料（句子注音用）
+let poyin;
+export const loadPoyin = () => (poyin ??= (embedded()?.poyin ? Promise.resolve(embedded().poyin) : getJson('data/poyin.json')).catch((e) => { poyin = undefined; throw e; }));

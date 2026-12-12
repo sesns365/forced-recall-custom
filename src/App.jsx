@@ -9,6 +9,7 @@ import { loadLists, getList, deleteList, loadSettings, loadSeat, saveSeat, remem
 import { getActiveTest, setActiveTest } from './records.js';
 import { encodeList, decodeList } from './share.js';
 import { embedded } from './embedded.js';
+import QuickSettings from './QuickSettings.jsx';
 
 const BASE = import.meta.env.BASE_URL;
 const GATE_KEY = 'recall-custom:gate'; // 學生裝置記住連結裡的老師密碼
@@ -157,8 +158,13 @@ function Home() {
 }
 
 // 學生練習：連結裡有練習頁與老師設定（筆畫報讀、隨堂測驗、密碼）
+const ZY_KEY = 'recall-custom:zhuyin'; // 這台裝置的注音開關（沒設定時用老師設定）
+const loadZy = () => { try { return localStorage.getItem(ZY_KEY); } catch { return null; } };
+
 function PracticePage({ code, fromTeacher, seat, onSeat, onStartTest }) {
   const [state, setState] = useState(null);
+  const [zyChoice, setZyChoice] = useState(loadZy);
+  const chooseZy = (on) => { setZyChoice(on ? 'on' : 'off'); try { localStorage.setItem(ZY_KEY, on ? 'on' : 'off'); } catch { /* 略過 */ } };
   const [error, setError] = useState('');
   useEffect(() => {
     let live = true;
@@ -178,6 +184,7 @@ function PracticePage({ code, fromTeacher, seat, onSeat, onStartTest }) {
   }, [code, fromTeacher]);
 
   const st = state?.list.settings;
+  const zyOn = zyChoice ? zyChoice === 'on' : st?.zhuyin !== false;
   return (
     <main>
       <header>
@@ -188,6 +195,7 @@ function PracticePage({ code, fromTeacher, seat, onSeat, onStartTest }) {
         <div className="head-tools">
           {seat && <SeatInput seat={seat} onChange={(v) => onSeat(cleanSeat(v))} />}
           <FullscreenButton />
+          <QuickSettings zhuyin={zyOn} onZhuyin={chooseZy} />
           <button type="button" className="teacher-link" onClick={enterTeacher}>老師</button>
         </div>
       </header>
@@ -202,6 +210,7 @@ function PracticePage({ code, fromTeacher, seat, onSeat, onStartTest }) {
           seat={seat}
           narrate={st.narrate}
           speed={st.speed}
+          zhuyin={zyOn}
           progressKey={`${hashText(code)}:${seat}`}
           onFinished={st.quiz ? () => onStartTest({ lesson: { label: state.lesson.label, entries: state.lesson.entries }, mode: st.quizMode, delay: 'immediate', entryIndex: 0, startedAt: new Date().toISOString() }) : null}
         />
@@ -302,6 +311,7 @@ export default function App() {
         </div>
         <div className="head-tools">
           {teacher && <SeatInput seat={seat} onChange={(v) => changeSeat(cleanSeat(v))} />}
+          <QuickSettings />
           <img className="se365-logo" src={embedded()?.images?.logo ?? `${BASE}se365-logo.png`} alt="特工365" width="44" height="44" />
         </div>
       </header>

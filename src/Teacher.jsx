@@ -48,6 +48,10 @@ function Settings() {
         </div>
       </div>
       <label className="check">
+        <input type="checkbox" checked={s.zhuyin !== false} onChange={(e) => change({ zhuyin: e.target.checked })} />
+        語詞與句子加注音（字嗨注音標楷，破音字自動判斷；學生也可以在 ⚙ 自己開關）
+      </label>
+      <label className="check">
         <input type="checkbox" checked={s.quiz} onChange={(e) => change({ quiz: e.target.checked })} />
         練完全部的字，接著做隨堂測驗
       </label>

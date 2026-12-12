@@ -6,7 +6,8 @@ import PartsPaint from './PartsPaint.jsx';
 import PartsAssemble from './PartsAssemble.jsx';
 import PracticeWrite from './PracticeWrite.jsx';
 import { WordZhuyin, ZhuyinColumn } from './Zhuyin.jsx';
-import StepStrip, { STEPS } from './StepStrip.jsx';
+import StepStrip from './StepStrip.jsx';
+import { useZhuyinEngine, sentenceUnits, wordUnits, ZhuyinUnits } from './ZhuyinText.jsx';
 import {
   ATTEMPTS, OBSERVE_SECONDS, targetOf, zhuyinOf, sentenceText, partsFor, speakableMnemonic,
 } from './logic.js';
@@ -21,7 +22,8 @@ const PEEK_SECONDS = 3;
 // → ④ 蓋（遮住連寫 4 遍，中間不回饋）→ ⑤ 對（揭開核對，有錯再訂正）
 // 這台裝置、這個代號在這個練習頁已完成的字（progressKey 區分不同練習頁與代號）
 // 每個字練完存一筆紀錄（含 4 遍字跡與自我檢核），老師在後台匯出。
-export default function ForcedRecall({ lesson, parts, progressKey, seat, narrate = false, speed = 'normal', onFinished }) {
+export default function ForcedRecall({ lesson, parts, progressKey, seat, narrate = false, speed = 'normal', zhuyin: zhuyinOn = true, onFinished }) {
+  const engine = useZhuyinEngine(zhuyinOn);
   const [doneChars, setDoneChars] = useState(() => loadDone(progressKey));
   // 回來練習時，從還沒完成的字開始；全部完成就到結束畫面
   const [entryIndex, setEntryIndex] = useState(() => {
@@ -206,10 +208,8 @@ export default function ForcedRecall({ lesson, parts, progressKey, seat, narrate
       {step !== 'done' && (
         <div className="progress-row">
           <p className="progress">第 {entryIndex + 1} ／ {lesson.entries.length} 字</p>
-          {/* 步驟名稱若剛好是目標字（例如「蓋」），回想時不顯示步驟列，避免目標字出現在畫面上 */}
-          {!(step === 'recall' && STEPS.some((x) => x.name === char)) && (
-            <StepStrip current={{ learn: 0, parts: 1, observe: 2, recall: 3, check: 4, correct: 4 }[step]} />
-          )}
+          {/* 步驟名稱若剛好是目標字（例如「蓋」），回想時不顯示那個字，避免目標字出現在畫面上 */}
+          <StepStrip current={{ learn: 0, parts: 1, observe: 2, recall: 3, check: 4, correct: 4 }[step]} hideChar={step === 'recall' ? char : ''} />
         </div>
       )}
 
@@ -217,8 +217,12 @@ export default function ForcedRecall({ lesson, parts, progressKey, seat, narrate
         <div className="stage">
           {charPicker}
           <h2>① 讀</h2>
-          <p className="word"><WordZhuyin word={entry.word} pinyin={entry.pinyin} targetIdx={entry.targetIdx} /></p>
-          <p className="sentence">{sentenceText(entry, true)}</p>
+          {engine ? (
+            <p className="word word-zy"><ZhuyinUnits units={wordUnits(engine, entry)} at={entry.targetIdx} /></p>
+          ) : (
+            <p className="word"><WordZhuyin word={entry.word} pinyin={entry.pinyin} targetIdx={entry.targetIdx} /></p>
+          )}
+          <p className="sentence">{engine ? <ZhuyinUnits {...sentenceUnits(engine, entry)} /> : sentenceText(entry, true)}</p>
           <div className="row">
             <button type="button" onClick={() => speak(entry.word)}>報讀語詞</button>
             <button type="button" onClick={() => speak(sentenceText(entry, true))}>報讀句子</button>
@@ -311,7 +315,7 @@ export default function ForcedRecall({ lesson, parts, progressKey, seat, narrate
           </div>
           <p className="cue">字音 <ZhuyinColumn text={zhuyin ?? entry.pinyin} className="zy-cue" /></p>
           <p className="sentence">
-            {sentenceText(entry, false)}
+            {engine ? <ZhuyinUnits {...sentenceUnits(engine, entry)} mask /> : sentenceText(entry, false)}
             <button type="button" className="speak-icon" aria-label="報讀句子" onClick={() => speak(sentenceText(entry, true))}>🔊</button>
           </p>
           <div className="visual peek-wrap">

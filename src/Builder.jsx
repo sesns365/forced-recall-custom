@@ -9,6 +9,7 @@ import {
 import { saveList, loadSettings } from './store.js';
 import { encodeList, practiceUrl } from './share.js';
 import { downloadOfflineHtml } from './exportHtml.js';
+import { useZhuyinEngine, sentenceUnits, ZhuyinUnits } from './ZhuyinText.jsx';
 
 const PUBLISHERS = ['南一', '康軒', '翰林'];
 const GRADES = ['一', '二', '三', '四', '五', '六'];
@@ -69,6 +70,7 @@ function ItemCard({ item, index, total, curriculumIndex, autoParts, onChange, on
   const [customWord, setCustomWord] = useState(null); // 自訂語詞輸入中
   const [plain, setPlain] = useState(() => plainFromBlank(item));
   const [sentenceError, setSentenceError] = useState('');
+  const engine = useZhuyinEngine(true);
   useEffect(() => { loadStrokes(char).then(setStroke, () => setStroke(null)); }, [char]);
   useEffect(() => { setPlain(plainFromBlank(item)); setSentenceError(''); }, [item.word, item.targetIdx]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -141,6 +143,11 @@ function ItemCard({ item, index, total, curriculumIndex, autoParts, onChange, on
         <input className="kai" value={plain} placeholder={`含「${item.word}」的句子；空白時只出現語詞`} onChange={(e) => setPlain(e.target.value)} onBlur={(e) => commitSentence(e.target.value)} />
       </label>
       {sentenceError && <p className="warn">{sentenceError}</p>}
+      {engine && !pinyinWarn && (
+        <p className="zy-preview" title="學生看到的注音；破音字依詞庫自動判斷，語詞用上面的注音">
+          <ZhuyinUnits {...sentenceUnits(engine, item)} />
+        </p>
+      )}
       <div className="parts-summary">
         <span>部件：</span>
         {partList?.length ? <span className="kai">{partList.map((p) => p.label || '？').join('＋')}</span> : <span>不拆</span>}
@@ -188,7 +195,7 @@ function SharePanel({ list }) {
       <div className="share-side">
         <p className="hint">學生掃 QR code 或打開連結，輸入代號就能開始練習，不用登入。練習頁內容和老師設定都在連結裡，改了內容或設定要重新分享。</p>
         <p className="settings-line">
-          筆順速度：{(SPEEDS[settings.speed] ?? SPEEDS.normal).label}｜筆畫報讀：{settings.narrate ? '開' : '關'}｜隨堂測驗：{settings.quiz ? TEST_MODES.find(([m]) => m === settings.quizMode)?.[1] : '不做'}{settings.pin ? '｜有老師密碼' : ''}
+          筆順速度：{(SPEEDS[settings.speed] ?? SPEEDS.normal).label}｜注音：{settings.zhuyin === false ? '關' : '開'}｜筆畫報讀：{settings.narrate ? '開' : '關'}｜隨堂測驗：{settings.quiz ? TEST_MODES.find(([m]) => m === settings.quizMode)?.[1] : '不做'}{settings.pin ? '｜有老師密碼' : ''}
           （到首頁「老師專區」修改）
         </p>
         <input readOnly value={url} onFocus={(e) => e.target.select()} aria-label="練習連結" />
