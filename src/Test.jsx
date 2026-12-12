@@ -7,19 +7,19 @@ import { ZhuyinColumn } from './Zhuyin.jsx';
 
 const HOLD_MS = 3000;
 
-// 測驗設定：老師選練習單、方式後按「開始測驗」。測驗中畫面鎖定（見 TestRunner）。
-// lessons：[{ key, label, entries }]（這台裝置練過的、老師自己的練習單）
+// 測驗設定：老師選練習頁、方式後按「開始測驗」。測驗中畫面鎖定（見 TestRunner）。
+// lessons：[{ key, label, entries }]（這台裝置練過的、老師自己的練習頁）
 export function TestSetup({ lessons, onStart }) {
   const [lessonIndex, setLessonIndex] = useState(0);
   const [mode, setMode] = useState('teacher');
   const [delay, setDelay] = useState('week1');
 
-  if (!lessons.length) return <p className="hint">這台裝置還沒有練習單。學生練過的練習單，或老師在這台建立的練習單，會出現在這裡。</p>;
+  if (!lessons.length) return <p className="hint">這台裝置還沒有練習頁。學生練過的練習頁，或老師在這台建立的練習頁，會出現在這裡。</p>;
   const lesson = lessons[Math.min(lessonIndex, lessons.length - 1)];
   return (
     <div className="test-setup">
       <label className="field">
-        練習單
+        練習頁
         <select value={lessonIndex} onChange={(e) => setLessonIndex(Number(e.target.value))}>
           {lessons.map((l, i) => <option key={l.key} value={i}>{l.label}（{l.entries.map(targetOf).join('')}）</option>)}
         </select>

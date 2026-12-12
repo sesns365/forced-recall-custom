@@ -225,6 +225,26 @@ def build_fonts(common_text, chunk=800):
     return len(groups), total, len(common)
 
 
+def build_ui_font(text):
+    """網站文字（按鈕、說明）用的小字型，放進下載的 HTML 檔，離線也是標準楷書。"""
+    font_path = ROOT / 'resources' / 'fonts' / 'moe-standard-kai-5.1.ttf'
+    chars = set(text) | set(chr(c) for c in range(0x20, 0x7F))
+    chars |= set('，。、；：？！「」『』（）《》〈〉…—～・□＿　①②③④⑤⭐✓✗○△×＋')
+    chars |= set('ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄧㄨㄩㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦˊˇˋ˙')
+    chars = {c for c in chars if not c.isspace() or c == ' '}
+    font = TTFont(font_path)
+    options = subset.Options()
+    options.flavor = 'woff2'
+    sub = subset.Subsetter(options)
+    sub.populate(text=''.join(sorted(chars)))
+    sub.subset(font)
+    buf = io.BytesIO()
+    font.flavor = 'woff2'
+    font.save(buf)
+    (PUBLIC / 'fonts' / 'kai-ui.woff2').write_bytes(buf.getvalue())
+    return len(buf.getvalue())
+
+
 def main():
     data = PUBLIC / 'data'
     data.mkdir(parents=True, exist_ok=True)
@@ -237,9 +257,13 @@ def main():
     for f in list((ROOT / 'src').glob('*.js*')) + [ROOT / 'index.html']:
         text += f.read_text(encoding='utf-8')
     n, size, common = build_fonts(text)
+    ui_text = ''
+    for f in list((ROOT / 'src').glob('*.js*')) + [ROOT / 'index.html']:
+        ui_text += ''.join(re.findall(r'[\u3000-\u9fff\uff00-\uffef]', f.read_text(encoding='utf-8')))
+    ui_size = build_ui_font(ui_text)
     print(f'課本：{len(books)} 冊、{sum(len(b["lessons"]) for b in books)} 課')
     print(f'部件：{stats}')
-    print(f'字型：{n} 段，共 {size / 1e6:.1f} MB（常用 {common} 字）')
+    print(f'字型：{n} 段，共 {size / 1e6:.1f} MB（常用 {common} 字）；離線介面字型 {ui_size / 1e3:.0f} KB')
 
 
 if __name__ == '__main__':

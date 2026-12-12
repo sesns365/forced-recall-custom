@@ -213,7 +213,7 @@ export function toCsv(records) {
   return '﻿' + rows.map((row) => row.map(csvCell).join(',')).join('\n');
 }
 
-// ===== 老師建立練習單 =====
+// ===== 老師建立練習頁 =====
 
 export const isHan = (c) => /^[㐀-鿿豈-﫿\u{20000}-\u{2fa1f}]$/u.test(c);
 const SYLLABLE = /^(?:˙?[ㄅ-ㄩ]{1,3}[ˊˇˋ]?|[ㄅ-ㄩ]{1,3}˙)$/;
@@ -323,7 +323,7 @@ export function partsProblem(partList, strokeCount) {
   return '';
 }
 
-// ===== 分享碼：練習單 ⇄ 精簡陣列（再由瀏覽器壓縮成網址） =====
+// ===== 分享碼：練習頁 ⇄ 精簡陣列（再由瀏覽器壓縮成網址） =====
 // 格式：{ v:1, t: 標題, e: [[語詞, 注音, 目標字位置, 挖空句, 部件?, 口訣?]], s: 練習設定 }
 // 練習設定 s：{ n: 筆畫報讀 1/0, q: 隨堂測驗方式（'' 表示不測）, k: 老師密碼 }
 // 部件只有老師改過才放進去：[[名稱, 筆畫...], ...]；null 代表不拆
@@ -374,7 +374,7 @@ export function unpackList(data) {
   };
 }
 
-// 練習單 → 練習元件需要的課次與部件資料（老師改過的部件覆蓋自動部件）
+// 練習頁 → 練習元件需要的課次與部件資料（老師改過的部件覆蓋自動部件）
 export function toLesson(list, autoParts) {
   const parts = { ...autoParts };
   for (const it of list.items) {
@@ -388,7 +388,7 @@ export function toLesson(list, autoParts) {
   };
 }
 
-// 簡短雜湊：用來區分不同練習單的進度
+// 簡短雜湊：用來區分不同練習頁的進度
 export function hashText(text) {
   let h = 5381;
   for (let i = 0; i < text.length; i += 1) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;

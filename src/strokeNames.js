@@ -1,5 +1,7 @@
 // 筆畫名稱（報讀用）：public/stroke-names.json 每個字一串代碼，一個字母代表一筆（資料來自自由練字板）。
 // 名稱依教育部筆順資料的筆形判斷，少數字可能與課本用語略有不同。
+import { embedded } from './embedded.js';
+
 export const STROKE_NAMES = ['橫', '豎', '撇', '捺', '點', '挑', '橫折', '橫撇', '橫鉤', '豎折', '豎挑', '豎鉤', '豎彎', '豎彎鉤', '撇折', '撇點', '斜鉤', '臥鉤', '彎鉤', '橫折鉤', '橫折彎鉤', '橫斜鉤', '橫折折撇', '橫撇彎鉤', '豎折折鉤', '橫折折', '橫折折折', '橫折折折鉤', '橫折挑', '豎折折', '橫折彎', '撇挑', '豎撇', '橫折折鉤'];
 const CODE = 'abcdefghijklmnopqrstuvwxyzABCDEFGH';
 const DIGITS = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
@@ -24,6 +26,7 @@ export function decodeStrokeNames(code, count) {
 
 let cache;
 export function strokeNamesFor(char, count) {
+  if (embedded()) return Promise.resolve(decodeStrokeNames(embedded().names?.[char], count));
   cache ??= fetch(`${import.meta.env.BASE_URL}stroke-names.json`).then((r) => (r.ok ? r.json() : {})).catch(() => { cache = undefined; return {}; });
   return cache.then((all) => decodeStrokeNames(all[char], count));
 }

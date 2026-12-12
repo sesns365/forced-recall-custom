@@ -1,4 +1,4 @@
-// 本機儲存：老師的練習單、學生的練習進度（只存在這台裝置）
+// 本機儲存：老師的練習頁、學生的練習進度（只存在這台裝置）
 const LISTS = 'recall-custom:lists';
 const DONE = 'recall-custom:done:';
 
@@ -21,7 +21,7 @@ export const loadDone = (key) => new Set(read(DONE + key, []));
 export const saveDone = (key, set) => write(DONE + key, [...set]);
 export const clearDone = (key) => localStorage.removeItem(DONE + key);
 
-// 這台裝置練過的練習單（保留／追蹤測驗可以直接選）
+// 這台裝置練過的練習頁（保留／追蹤測驗可以直接選）
 const SEEN = 'recall-custom:seen';
 export const loadSeen = () => read(SEEN, []).filter((l) => l && l.key && Array.isArray(l.entries));
 export function rememberLesson(key, label, entries) {
@@ -29,7 +29,7 @@ export function rememberLesson(key, label, entries) {
   write(SEEN, [{ key, label, entries, at: new Date().toISOString() }, ...rest].slice(0, 40));
 }
 
-// 老師設定（這台裝置）：分享練習單時一起放進連結
+// 老師設定（這台裝置）：分享練習頁時一起放進連結
 const SETTINGS = 'recall-custom:settings';
 export const loadSettings = (defaults) => ({ ...defaults, ...read(SETTINGS, {}) });
 export const saveSettings = (s) => write(SETTINGS, s);

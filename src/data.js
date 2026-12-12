@@ -1,4 +1,6 @@
 // 資料讀取：課本語詞、自動部件、筆順（public/ 底下的靜態檔）
+import { embedded } from './embedded.js';
+
 const BASE = import.meta.env.BASE_URL;
 
 async function getJson(path) {
@@ -11,12 +13,17 @@ let curriculum;
 export const loadCurriculum = () => (curriculum ??= getJson('data/curriculum.json').catch((e) => { curriculum = undefined; throw e; }));
 
 let parts;
-export const loadParts = () => (parts ??= getJson('data/parts.json').catch((e) => { parts = undefined; throw e; }));
+export const loadParts = () => (parts ??= (embedded() ? Promise.resolve(embedded().parts) : getJson('data/parts.json')).catch((e) => { parts = undefined; throw e; }));
 
 const strokeCache = new Map();
 export function loadStrokes(char) {
   if (strokeCache.has(char)) return strokeCache.get(char);
   const pending = (async () => {
+    const emb = embedded();
+    if (emb) {
+      if (!emb.strokes?.[char]) throw new Error(`「${char}」沒有筆順資料`);
+      return emb.strokes[char];
+    }
     const hex = char.codePointAt(0).toString(16).toUpperCase();
     let data;
     try {

@@ -8,6 +8,7 @@ import {
 } from './logic.js';
 import { saveList, loadSettings } from './store.js';
 import { encodeList, practiceUrl } from './share.js';
+import { downloadOfflineHtml } from './exportHtml.js';
 
 const PUBLISHERS = ['南一', '康軒', '翰林'];
 const GRADES = ['一', '二', '三', '四', '五', '六'];
@@ -185,7 +186,7 @@ function SharePanel({ list }) {
       {/* QR code 由 qrcode 套件產生的 SVG */}
       {qr && <div className="qr" dangerouslySetInnerHTML={{ __html: qr }} />}
       <div className="share-side">
-        <p className="hint">學生掃 QR code 或打開連結，輸入代號就能開始練習，不用登入。練習單內容和老師設定都在連結裡，改了內容或設定要重新分享。</p>
+        <p className="hint">學生掃 QR code 或打開連結，輸入代號就能開始練習，不用登入。練習頁內容和老師設定都在連結裡，改了內容或設定要重新分享。</p>
         <p className="settings-line">
           筆畫報讀：{settings.narrate ? '開' : '關'}｜隨堂測驗：{settings.quiz ? TEST_MODES.find(([m]) => m === settings.quizMode)?.[1] : '不做'}{settings.pin ? '｜有老師密碼' : ''}
           （到首頁「老師專區」修改）
@@ -209,6 +210,20 @@ export default function Builder({ initial, onPractice }) {
   const [text, setText] = useState('');
   const [message, setMessage] = useState({ text: '', warn: false });
   const [sharing, setSharing] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportMsg, setExportMsg] = useState({ text: '', warn: false });
+
+  async function exportHtml() {
+    setExporting(true);
+    try {
+      await downloadOfflineHtml(list, loadSettings(DEFAULT_SETTINGS));
+      setExportMsg({ text: '已下載 HTML 檔。', warn: false });
+    } catch (e) {
+      setExportMsg({ text: `下載失敗：${e.message}`, warn: true });
+    } finally {
+      setExporting(false);
+    }
+  }
 
   useEffect(() => {
     Promise.all([loadCurriculum(), loadParts()]).then(([b, p]) => { setBooks(b); setAutoParts(p); }).catch((e) => setError(e.message));
@@ -228,7 +243,7 @@ export default function Builder({ initial, onPractice }) {
 
   async function addChars(pairs) {
     const fresh = pairs.filter(([c]) => !chars.includes(c));
-    if (!fresh.length) { setMessage({ text: '這些字都已經在練習單裡了。', warn: false }); return; }
+    if (!fresh.length) { setMessage({ text: '這些字都已經在練習頁裡了。', warn: false }); return; }
     const ok = await Promise.all(fresh.map(([c]) => hasStrokes(c)));
     const missing = fresh.filter((_, k) => !ok[k]).map(([c]) => c);
     const add = fresh.filter((_, k) => ok[k]).map(([c, e]) => defaultEntry(c, index, e));
@@ -256,7 +271,7 @@ export default function Builder({ initial, onPractice }) {
     <div className="builder">
       <section className="box">
         <label className="field">
-          練習單名稱
+          練習頁名稱
           <input value={list.title} placeholder="例如：五上第 3 課　第一次" onChange={(e) => setList({ ...list, title: e.target.value.slice(0, 40) })} />
         </label>
       </section>
@@ -306,7 +321,10 @@ export default function Builder({ initial, onPractice }) {
           <div className="row left">
             <button type="button" className="primary big" disabled={pinyinBad.length > 0} onClick={() => onPractice(list)}>在這台裝置開始練習</button>
             <button type="button" className="big" disabled={pinyinBad.length > 0} onClick={() => setSharing(!sharing)}>{sharing ? '收起分享' : '分享給學生（連結／QR）'}</button>
+            <button type="button" className="big" disabled={pinyinBad.length > 0 || exporting} onClick={exportHtml}>{exporting ? '準備中…' : '下載 HTML 檔'}</button>
           </div>
+          <p className="hint">HTML 檔可以放進雲端硬碟、Classroom 或隨身碟，雙擊就能練習，不用連網。練習紀錄存在打開它的那台電腦，從右上角「老師」匯出。</p>
+          {exportMsg.text && <p className={exportMsg.warn ? 'warn' : 'message'} role="status">{exportMsg.text}</p>}
           {sharing && <SharePanel list={list} />}
         </section>
       )}

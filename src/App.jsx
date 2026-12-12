@@ -8,18 +8,21 @@ import { DEFAULT_SETTINGS, DELAYS, TEST_MODES, targetOf, toLesson, hashText } fr
 import { loadLists, getList, deleteList, loadSettings, loadSeat, saveSeat, rememberLesson } from './store.js';
 import { getActiveTest, setActiveTest } from './records.js';
 import { encodeList, decodeList } from './share.js';
+import { embedded } from './embedded.js';
 
 const BASE = import.meta.env.BASE_URL;
 const GATE_KEY = 'recall-custom:gate'; // 學生裝置記住連結裡的老師密碼
 const GATE_OK = 'recall-custom:gateOk'; // 這次開啟已輸入過密碼
 
-// 網址：#/（老師首頁）、#/edit/<id>（編輯練習單）、#/t（老師專區）
+// 網址：#/（老師首頁）、#/edit/<id>（編輯練習頁）、#/t（老師專區）
 // 學生：#/p/<分享碼>（練習）、#/x/<分享碼>/<類型>/<方式>（保留／追蹤測驗）
+// 下載的 HTML 檔：只有練習與老師專區（批改、匯出），沒有建立練習頁。
 function parseRoute() {
   const [page, arg, a2, a3] = window.location.hash.replace(/^#\/?/, '').split('/');
-  if (page === 'edit') return { page: 'edit', id: arg || 'new' };
   if (page === 't') return { page: 'teacher' };
   if (page === 'fin') return { page: 'fin' };
+  if (embedded()) return { page: 'practice', code: embedded().code, fromTeacher: false };
+  if (page === 'edit') return { page: 'edit', id: arg || 'new' };
   if (page === 'p' && arg) return { page: 'practice', code: arg, fromTeacher: a2 === 't' };
   if (page === 'x' && arg) {
     return { page: 'test', code: arg, delay: DELAYS.some(([d]) => d === a2) ? a2 : 'week1', mode: TEST_MODES.some(([m]) => m === a3) ? a3 : 'teacher' };
@@ -99,7 +102,7 @@ function AskSeat({ label, onDone }) {
 function Home() {
   const [lists, setLists] = useState(loadLists);
   function remove(l) {
-    if (!window.confirm(`刪除練習單「${l.title || '未命名'}」？`)) return;
+    if (!window.confirm(`刪除練習頁「${l.title || '未命名'}」？`)) return;
     deleteList(l.id);
     setLists(loadLists());
   }
@@ -109,20 +112,20 @@ function Home() {
         <img className="home-stepcard" src={`${BASE}steps/step-card.jpg`} alt="寫字五大步驟：讀、拆、看、蓋、對" />
         <div>
           <p>老師選課本生字或自己輸入字，就能做成強制回憶寫字練習：讀 → 拆 → 看 → 蓋（遮住寫 4 遍）→ 對。</p>
-          <p className="hint">依陳淑麗、陳思涵、曾世杰（2023）強制回憶寫字教學法設計。不需登入，練習單與紀錄只存在各自的裝置。</p>
+          <p className="hint">依陳淑麗、陳思涵、曾世杰（2023）強制回憶寫字教學法設計。不需登入，練習頁與紀錄只存在各自的裝置。</p>
           <div className="row left">
-            <button type="button" className="primary big" onClick={() => goto('#/edit/new')}>＋ 建立練習單</button>
+            <button type="button" className="primary big" onClick={() => goto('#/edit/new')}>＋ 建立練習頁</button>
             <button type="button" className="big" onClick={enterTeacher}>老師專區</button>
           </div>
         </div>
       </section>
       {lists.length > 0 && (
         <section className="box">
-          <h2>我的練習單（這台裝置）</h2>
+          <h2>我的練習頁（這台裝置）</h2>
           <div className="home-grid">
             {lists.map((l) => (
               <article key={l.id} className="home-card">
-                <h3>{l.title || '未命名練習單'}</h3>
+                <h3>{l.title || '未命名練習頁'}</h3>
                 <p className="home-chars kai">{l.items.map(targetOf).join(' ')}</p>
                 <div className="row left">
                   <button type="button" className="primary" onClick={() => goto(`#/edit/${l.id}`)}>編輯／分享</button>
@@ -135,22 +138,24 @@ function Home() {
         </section>
       )}
       <footer className="site-footer">
-        <nav aria-label="相關網站">
-          相關網站：
-          <a href="https://sesns365.github.io/forced-recall-writing/" target="_blank" rel="noreferrer">「字」從心生</a>・
-          <a href="https://sesns365.github.io/hanzi-free-practice/" target="_blank" rel="noreferrer">自由練字板</a>・
-          <a href="https://sesns365.github.io/copybook/" target="_blank" rel="noreferrer">直式生字學習單製作工具</a>・
-          <a href="https://character-writing-support.sesns365.chatgpt.site/" target="_blank" rel="noreferrer">生字書寫練習網</a>・
-          <a href="https://www.facebook.com/permalink.php?story_fbid=pfbid02zpJqL52RJ2F4FfZDu5auKUDYhYcJiAZyfrMksfRbEB8EFFH73ZYPNR8gAWad9qbCl&amp;id=100064580897994" target="_blank" rel="noreferrer">MSJ生字書寫計畫程序作業本</a>・
-          <a href="https://shengzi-resource-map.chiutzu.chatgpt.site/" target="_blank" rel="noreferrer">國字生字資源地圖</a>
-        </nav>
+        <details className="related">
+          <summary>相關網站</summary>
+          <ul>
+            <li><a href="https://sesns365.github.io/forced-recall-writing/" target="_blank" rel="noreferrer">「字」從心生</a></li>
+            <li><a href="https://sesns365.github.io/hanzi-free-practice/" target="_blank" rel="noreferrer">自由練字板</a></li>
+            <li><a href="https://sesns365.github.io/copybook/" target="_blank" rel="noreferrer">直式生字學習單製作工具</a></li>
+            <li><a href="https://character-writing-support.sesns365.chatgpt.site/" target="_blank" rel="noreferrer">生字書寫練習網</a></li>
+            <li><a href="https://www.facebook.com/permalink.php?story_fbid=pfbid02zpJqL52RJ2F4FfZDu5auKUDYhYcJiAZyfrMksfRbEB8EFFH73ZYPNR8gAWad9qbCl&id=100064580897994" target="_blank" rel="noreferrer">MSJ生字書寫計畫程序作業本</a></li>
+            <li><a href="https://shengzi-resource-map.chiutzu.chatgpt.site/" target="_blank" rel="noreferrer">國字生字資源地圖</a></li>
+          </ul>
+        </details>
         <p>由特工 365 製作・<a href={`${BASE}licenses/moe-standard-kai.txt`} target="_blank" rel="noreferrer">字型與筆順資料：中華民國教育部</a>・僅供教學，非營利使用</p>
       </footer>
     </div>
   );
 }
 
-// 學生練習：連結裡有練習單與老師設定（筆畫報讀、隨堂測驗、密碼）
+// 學生練習：連結裡有練習頁與老師設定（筆畫報讀、隨堂測驗、密碼）
 function PracticePage({ code, fromTeacher, seat, onSeat, onStartTest }) {
   const [state, setState] = useState(null);
   const [error, setError] = useState('');
@@ -284,23 +289,23 @@ export default function App() {
   const editing = route.page === 'edit';
   const teacher = route.page === 'teacher';
   const initial = editing ? (getList(route.id) ?? newList()) : null;
-  const title = editing ? (route.id === 'new' ? '建立練習單' : '編輯練習單') : teacher ? '老師專區' : '強制回憶寫字・自選生字';
+  const title = editing ? (route.id === 'new' ? '建立練習頁' : '編輯練習頁') : teacher ? '老師專區' : '強制回憶寫字・自選生字';
   return (
     <main className="teacher">
       <header>
         <div className="head-left">
-          {(editing || teacher) && <button type="button" className="back" onClick={() => goto('#/')}>首頁</button>}
-          <img src={`${BASE}icon.svg`} alt="" width="30" height="30" />
+          {(editing || teacher) && <button type="button" className="back" onClick={() => goto('#/')}>{embedded() ? '回到練習' : '首頁'}</button>}
+          {!embedded() && <img src={`${BASE}icon.svg`} alt="" width="30" height="30" />}
           <h1>{title}</h1>
         </div>
         <div className="head-tools">
           {teacher && <SeatInput seat={seat} onChange={(v) => changeSeat(cleanSeat(v))} />}
-          <img className="se365-logo" src={`${BASE}se365-logo.png`} alt="特工365" width="44" height="44" />
+          <img className="se365-logo" src={embedded()?.images?.logo ?? `${BASE}se365-logo.png`} alt="特工365" width="44" height="44" />
         </div>
       </header>
       <div className="panel">
         {editing && <Builder key={initial.id} initial={initial} onPractice={practiceOnThisDevice} />}
-        {teacher && <Teacher onStartTest={startTest} />}
+        {teacher && <Teacher onStartTest={startTest} offline={Boolean(embedded())} />}
         {!editing && !teacher && <Home />}
       </div>
     </main>

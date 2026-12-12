@@ -55,7 +55,7 @@ function Settings() {
         老師密碼（數字，可空白）
         <input inputMode="numeric" value={s.pin} placeholder="不設定" onChange={(e) => change({ pin: e.target.value.replace(/\D/g, '').slice(0, 8) })} />
       </label>
-      <p className="hint">設定存在這台裝置，分享練習單時會一起放進連結。學生裝置要從練習畫面進「老師專區」（匯出、批改）時，需輸入這組密碼。改了設定要重新分享連結。</p>
+      <p className="hint">設定存在這台裝置，分享練習頁時會一起放進連結。學生裝置要從練習畫面進「老師專區」（匯出、批改）時，需輸入這組密碼。改了設定要重新分享連結。</p>
       {saved && <p className="message" role="status">已儲存</p>}
     </div>
   );
@@ -81,11 +81,11 @@ function TestLink() {
     });
     return () => { live = false; };
   }, [list, delay, mode]);
-  if (!lists.length) return <p className="hint">先在首頁建立練習單，才能產生測驗連結。</p>;
+  if (!lists.length) return <p className="hint">先在首頁建立練習頁，才能產生測驗連結。</p>;
   return (
     <div className="test-link">
       <label className="field">
-        練習單
+        練習頁
         <select value={index} onChange={(e) => setIndex(Number(e.target.value))}>
           {lists.map((l, i) => <option key={l.id} value={i}>{l.title || '未命名'}（{l.items.map(targetOf).join('')}）</option>)}
         </select>
@@ -146,7 +146,7 @@ function ExportBox() {
   );
 }
 
-export default function Teacher({ onStartTest }) {
+export default function Teacher({ onStartTest, offline = false }) {
   const unexported = getUnexported();
   const mine = loadLists().map((l) => ({ key: `mine:${l.id}`, label: l.title || '未命名', entries: l.items.map(({ word, pinyin, targetIdx, sentence }) => ({ word, pinyin, targetIdx, sentence })) }));
   const seen = loadSeen().filter((s) => !mine.some((m) => m.label === s.label && m.entries.map(targetOf).join('') === s.entries.map(targetOf).join('')));
@@ -155,8 +155,8 @@ export default function Teacher({ onStartTest }) {
       {unexported >= EXPORT_REMIND_EVERY && (
         <p role="status" className="reminder">已有 {unexported} 筆紀錄尚未匯出，建議展開「匯出紀錄」備份。</p>
       )}
-      <Fold title="老師設定（筆畫報讀、隨堂測驗、密碼）"><Settings /></Fold>
-      <Fold title="保留／追蹤測驗：全班測驗連結"><TestLink /></Fold>
+      {!offline && <Fold title="老師設定（筆畫報讀、隨堂測驗、密碼）"><Settings /></Fold>}
+      {!offline && <Fold title="保留／追蹤測驗：全班測驗連結"><TestLink /></Fold>}
       <Fold title="保留／追蹤測驗：在這台裝置開始"><TestSetup lessons={[...seen, ...mine]} onStart={onStartTest} /></Fold>
       <Fold title="批改測驗"><Grade /></Fold>
       <Fold title="匯出紀錄"><ExportBox /></Fold>

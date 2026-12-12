@@ -1,4 +1,4 @@
-// 分享碼：練習單壓縮後放進網址（#/p/分享碼），學生打開連結就能練，不需要伺服器。
+// 分享碼：練習頁壓縮後放進網址（#/p/分享碼），學生打開連結就能練，不需要伺服器。
 import { packList, unpackList } from './logic.js';
 
 const toB64url = (bytes) => {

@@ -1,6 +1,6 @@
 :root {
   color-scheme: light;
-  font-family: 'MOEKai', 'DFKai-SB', 'BiauKai', serif;
+  font-family: 'MOEKai', 'MOEKaiUI', 'DFKai-SB', 'BiauKai', serif;
   color: #0f172a;
   background: #f8fafc;
 }
@@ -47,7 +47,7 @@ button.big { min-height: 56px; font-size: 1.2rem; font-weight: 700; }
 .message { background: #ecfdf5; border-radius: 10px; padding: 10px; margin: 0; }
 .countdown { font-size: 1.4rem; font-weight: 700; color: #1e3a8a; margin: 0; }
 
-.kai { font-family: 'MOEKai', 'DFKai-SB', 'BiauKai', serif; }
+.kai { font-family: 'MOEKai', 'MOEKaiUI', 'DFKai-SB', 'BiauKai', serif; }
 .big-char { font-size: 9rem; line-height: 1; }
 .target-big { font-size: 7rem; line-height: 1; margin: 0; }
 
@@ -380,3 +380,7 @@ textarea { font: inherit; font-size: 1.3rem; border: 2px solid #94a3b8; border-r
 .settings-line { margin: 0; font-size: .95rem; color: #1e3a8a; }
 .teacher-link { min-height: 32px; padding: 2px 10px; font-size: .85rem; color: #64748b; border-color: #cbd5e1; }
 .code-big { font-size: 2rem; width: 6em; text-align: center; }
+
+.related { display: inline-block; text-align: left; }
+.related summary { cursor: pointer; text-align: center; color: #1d4ed8; }
+.related ul { margin: 6px 0 0; padding-left: 1.4em; display: grid; gap: 4px; }

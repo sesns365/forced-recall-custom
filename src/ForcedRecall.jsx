@@ -19,7 +19,7 @@ const PEEK_SECONDS = 3;
 
 // 五大步驟：① 讀（字音、語詞、情境句）→ ② 拆（部件＋口訣）→ ③ 看（記住字形）
 // → ④ 蓋（遮住連寫 4 遍，中間不回饋）→ ⑤ 對（揭開核對，有錯再訂正）
-// 這台裝置、這個代號在這張練習單已完成的字（progressKey 區分不同練習單與代號）
+// 這台裝置、這個代號在這個練習頁已完成的字（progressKey 區分不同練習頁與代號）
 // 每個字練完存一筆紀錄（含 4 遍字跡與自我檢核），老師在後台匯出。
 export default function ForcedRecall({ lesson, parts, progressKey, seat, narrate = false, onFinished }) {
   const [doneChars, setDoneChars] = useState(() => loadDone(progressKey));
