@@ -1,0 +1,80 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  targetOf, zhuyinOf, sentenceText, checkCoverage, checkPaint, extractChars, indexCurriculum, suggestPinyin,
+  defaultEntry, blankFromPlain, plainFromBlank, autoMnemonic, partsProblem, packList, unpackList, toLesson,
+} from './logic.js';
+
+const books = [{
+  label: '南一・五上',
+  lessons: [{ number: 1, title: '測試', entries: [
+    { word: '投手', pinyin: 'ㄊㄡˊ ㄕㄡˇ', targetIdx: 0, sentence: '[  ]手站上投手丘。' },
+    { word: '研究', pinyin: 'ㄧㄢˊ ㄐㄧㄡˋ', targetIdx: 1, sentence: '' },
+  ] }],
+}];
+
+test('取出國字：去掉標點、英數與重複', () => {
+  assert.deepEqual(extractChars('投、究 投 abc 12，股協'), ['投', '究', '股', '協']);
+});
+
+test('預設語詞：課本有就用課本，沒有就用單字並帶入讀音', () => {
+  const index = indexCurriculum(books);
+  assert.equal(defaultEntry('投', index).word, '投手');
+  const solo = defaultEntry('手', index);
+  assert.deepEqual([solo.word, solo.pinyin], ['手', 'ㄕㄡˇ']);
+  assert.equal(defaultEntry('龘', index).pinyin, '');
+  assert.equal(suggestPinyin('手研', index).pinyin, 'ㄕㄡˇ ㄧㄢˊ');
+});
+
+test('句子挖空：老師輸入一般句子，挖掉語詞裡的目標字', () => {
+  assert.equal(blankFromPlain('王投手很厲害', '投手', 0), '王[  ]手很厲害');
+  assert.equal(blankFromPlain('沒有語詞', '投手', 0), null);
+  assert.equal(blankFromPlain('', '投手', 0), '');
+  const entry = { word: '投手', targetIdx: 0, sentence: '王[  ]手很厲害' };
+  assert.equal(plainFromBlank(entry), '王投手很厲害');
+});
+
+test('回想時句子裡其他目標字也遮住；沒有句子時用語詞', () => {
+  const e = { word: '投手', targetIdx: 0, sentence: '[  ]手投球。', pinyin: 'ㄊㄡˊ ㄕㄡˇ' };
+  assert.equal(sentenceText(e, true), '投手投球。');
+  assert.equal(sentenceText(e, false), '＿＿手○球。');
+  const bare = { word: '投手', targetIdx: 0, sentence: '', pinyin: '' };
+  assert.equal(sentenceText(bare, false), '＿＿手');
+  assert.equal(sentenceText(bare, true), '投手');
+  assert.equal(targetOf(e), '投');
+  assert.equal(zhuyinOf(e), 'ㄊㄡˊ');
+});
+
+test('自動口訣：同名部件合併', () => {
+  assert.equal(autoMnemonic([{ label: '扌', strokes: [] }, { label: '殳', strokes: [] }], '投'), '扌＋殳是投');
+  assert.equal(autoMnemonic([{ label: '火' }, { label: '火' }, { label: '冖' }, { label: '呂' }], '營'), '兩個火＋冖＋呂是營');
+  assert.equal(autoMnemonic([{ label: '' }, { label: '殳' }], '投'), '');
+});
+
+test('部件檢查', () => {
+  const ok = [{ label: '扌', strokes: [0, 1, 2] }, { label: '殳', strokes: [3, 4, 5, 6] }];
+  assert.equal(partsProblem(ok, 7), '');
+  assert.match(partsProblem([{ label: '扌', strokes: [0, 1, 2] }, { label: '殳', strokes: [3] }], 7), /沒有分配/);
+  assert.match(partsProblem([{ label: '', strokes: [0] }, { label: '殳', strokes: [1] }], 2), /名稱/);
+  assert.deepEqual(checkCoverage(ok, 7), { missing: [], duplicated: [] });
+  assert.equal(checkPaint([0, 0, 0, 1, 1, 1, 1], ok).done, true);
+});
+
+test('分享碼：打包再解開內容不變；老師改的部件覆蓋自動部件', () => {
+  const list = {
+    title: '第一週',
+    items: [
+      { word: '投手', pinyin: 'ㄊㄡˊ ㄕㄡˇ', targetIdx: 0, sentence: '[  ]手' },
+      { word: '研究', pinyin: 'ㄧㄢˊ ㄐㄧㄡˋ', targetIdx: 1, sentence: '', parts: [{ label: '穴', strokes: [0, 1, 2, 3, 4] }, { label: '九', strokes: [5, 6] }], mnemonic: '' },
+      { word: '山', pinyin: 'ㄕㄢ', targetIdx: 0, sentence: '', parts: null, mnemonic: '' },
+    ],
+  };
+  const back = unpackList(JSON.parse(JSON.stringify(packList(list))));
+  assert.deepEqual(back, list);
+  const auto = { 究: { parts: [{ label: 'x', strokes: [0] }], mnemonic: 'x' }, 山: { parts: [{ label: '凵', strokes: [1, 2] }] } };
+  const { lesson, parts } = toLesson(back, auto);
+  assert.equal(lesson.entries.length, 3);
+  assert.equal(parts['究'].mnemonic, '穴＋九是究');
+  assert.deepEqual(parts['山'].parts, []);
+  assert.throws(() => unpackList({ v: 2 }));
+});
