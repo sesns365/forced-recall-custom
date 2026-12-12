@@ -4,9 +4,9 @@ import PartsEditor from './PartsEditor.jsx';
 import { WordZhuyin } from './Zhuyin.jsx';
 import { loadCurriculum, loadParts, loadStrokes, hasStrokes } from './data.js';
 import {
-  DEFAULT_SETTINGS, SPEEDS, TEST_MODES, targetOf, extractChars, indexCurriculum, suggestPinyin, defaultEntry, blankFromPlain, plainFromBlank, autoMnemonic,
+  DEFAULT_SETTINGS, SPEEDS, TEST_MODES, ORDERS, targetOf, extractChars, indexCurriculum, suggestPinyin, defaultEntry, blankFromPlain, plainFromBlank, autoMnemonic,
 } from './logic.js';
-import { saveList, loadSettings } from './store.js';
+import { saveList, loadSettings, today } from './store.js';
 import { encodeList, practiceUrl } from './share.js';
 import { downloadOfflineHtml } from './exportHtml.js';
 import { useZhuyinEngine, sentenceUnits, ZhuyinUnits } from './ZhuyinText.jsx';
@@ -86,7 +86,7 @@ function ItemCard({ item, index, total, curriculumIndex, autoParts, onChange, on
     if (value === '__custom') { setCustomWord(item.word); return; }
     const e = candidates[Number(value)];
     setCustomWord(null);
-    onChange({ ...item, word: e.word, pinyin: e.pinyin, targetIdx: e.targetIdx, sentence: e.sentence || '' });
+    onChange({ ...item, word: e.word, pinyin: e.pinyin, targetIdx: e.targetIdx, sentence: e.sentence || '', zy: undefined });
   }
 
   function commitCustomWord(word) {
@@ -94,14 +94,14 @@ function ItemCard({ item, index, total, curriculumIndex, autoParts, onChange, on
     const idx = Array.from(w).indexOf(char);
     if (idx < 0) return;
     const { pinyin } = suggestPinyin(w, curriculumIndex);
-    onChange({ ...item, word: w, targetIdx: idx, pinyin, sentence: '' });
+    onChange({ ...item, word: w, targetIdx: idx, pinyin, sentence: '', zy: undefined });
   }
 
   function commitSentence(text) {
     const blanked = blankFromPlain(text, item.word, item.targetIdx);
     if (blanked === null) { setSentenceError(`句子裡要有語詞「${item.word}」。`); return; }
     setSentenceError('');
-    onChange({ ...item, sentence: blanked });
+    if (blanked !== item.sentence) onChange({ ...item, sentence: blanked, zy: undefined });
   }
 
   const customOk = customWord !== null && Array.from(customWord).includes(char);
@@ -143,11 +143,24 @@ function ItemCard({ item, index, total, curriculumIndex, autoParts, onChange, on
         <input className="kai" value={plain} placeholder={`含「${item.word}」的句子；空白時只出現語詞`} onChange={(e) => setPlain(e.target.value)} onBlur={(e) => commitSentence(e.target.value)} />
       </label>
       {sentenceError && <p className="warn">{sentenceError}</p>}
-      {engine && !pinyinWarn && (
-        <p className="zy-preview" title="學生看到的注音；破音字依詞庫自動判斷，語詞用上面的注音">
-          <ZhuyinUnits {...sentenceUnits(engine, item)} />
-        </p>
-      )}
+      {engine && !pinyinWarn && (() => {
+        const su = sentenceUnits(engine, item);
+        const inWord = (i) => i >= su.wordStart && i < su.wordStart + su.wordLen;
+        return (
+          <div className="zy-preview-box">
+            <p className="zy-preview"><ZhuyinUnits units={su.units} at={su.at} isPickable={(i, u) => !inWord(i) && (engine.readingsOf(u.c)?.length ?? 0) > 1} onPick={(i, u) => {
+              const n = engine.readingsOf(u.c).length;
+              const next = ((u.vs > 0 ? u.vs : 0) + 1) % n;
+              onChange({ ...item, zy: { ...(item.zy || {}), [i]: next } });
+            }} /></p>
+            <p className="hint">學生看到的注音。破音字（虛線底）讀錯時點一下換讀音；練習的語詞改上面的「注音」。{item.zy && <button type="button" className="small" onClick={() => onChange({ ...item, zy: undefined })}>還原自動判斷</button>}</p>
+          </div>
+        );
+      })()}
+      <label className="field">
+        易錯提醒（可空白）
+        <input value={item.tips || ''} placeholder={auto.tips || '例如：下面是「九」，不是「丸」'} maxLength={80} onChange={(e) => onChange({ ...item, tips: e.target.value || undefined })} />
+      </label>
       <div className="parts-summary">
         <span>部件：</span>
         {partList?.length ? <span className="kai">{partList.map((p) => p.label || '？').join('＋')}</span> : <span>不拆</span>}
@@ -195,7 +208,7 @@ function SharePanel({ list }) {
       <div className="share-side">
         <p className="hint">學生掃 QR code 或打開連結，輸入代號就能開始練習，不用登入。練習頁內容和老師設定都在連結裡，改了內容或設定要重新分享。</p>
         <p className="settings-line">
-          筆順速度：{(SPEEDS[settings.speed] ?? SPEEDS.normal).label}｜注音：{settings.zhuyin === false ? '關' : '開'}｜筆畫報讀：{settings.narrate ? '開' : '關'}｜隨堂測驗：{settings.quiz ? TEST_MODES.find(([m]) => m === settings.quizMode)?.[1] : '不做'}{settings.pin ? '｜有老師密碼' : ''}
+          寫法：{settings.order === 'rotate' ? '輪流寫' : '連寫 4 遍'}｜錯 2 遍重練：{settings.relearn === false ? '關' : '開'}｜筆順速度：{(SPEEDS[settings.speed] ?? SPEEDS.normal).label}｜注音：{settings.zhuyin === false ? '關' : '開'}｜筆畫報讀：{settings.narrate ? '開' : '關'}｜隨堂測驗：{settings.quiz ? TEST_MODES.find(([m]) => m === settings.quizMode)?.[1] : '不做'}{settings.pin ? '｜有老師密碼' : ''}
           （到首頁「老師專區」修改）
         </p>
         <input readOnly value={url} onFocus={(e) => e.target.select()} aria-label="練習連結" />
@@ -220,7 +233,11 @@ export default function Builder({ initial, onPractice }) {
   const [exporting, setExporting] = useState(false);
   const [exportMsg, setExportMsg] = useState({ text: '', warn: false });
 
+  // 第一次分享、下載或練習時記下教學日期（保留測驗提醒用）
+  const markTaught = () => { if (!list.taughtAt) setList((l) => ({ ...l, taughtAt: today() })); };
+
   async function exportHtml() {
+    markTaught();
     setExporting(true);
     try {
       await downloadOfflineHtml(list, loadSettings(DEFAULT_SETTINGS));
@@ -243,7 +260,7 @@ export default function Builder({ initial, onPractice }) {
     saveList(list);
     if (window.location.hash === '#/edit/new') window.history.replaceState(null, '', `#/edit/${list.id}`);
   }, [list]);
-  useEffect(() => { setSharing(false); }, [list]);
+  useEffect(() => { setSharing(false); }, [list.items, list.title]);
 
   const chars = list.items.map(targetOf);
   const update = (items) => setList((l) => ({ ...l, items }));
@@ -280,6 +297,11 @@ export default function Builder({ initial, onPractice }) {
         <label className="field">
           練習頁名稱
           <input value={list.title} placeholder="例如：五上第 3 課　第一次" onChange={(e) => setList({ ...list, title: e.target.value.slice(0, 40) })} />
+        </label>
+        <label className="field field-inline">
+          教學日期
+          <input type="date" value={list.taughtAt || ''} onChange={(e) => setList({ ...list, taughtAt: e.target.value || undefined, testsDone: undefined })} />
+          <span className="hint">第一次分享、下載或練習時自動填上；老師專區依這天提醒一週後、兩週後測驗。</span>
         </label>
       </section>
 
@@ -326,8 +348,9 @@ export default function Builder({ initial, onPractice }) {
         <section className="box actions">
           {pinyinBad.length > 0 && <p className="warn">請先補好注音：{pinyinBad.join('、')}</p>}
           <div className="row left">
-            <button type="button" className="primary big" disabled={pinyinBad.length > 0} onClick={() => onPractice(list)}>在這台裝置開始練習</button>
-            <button type="button" className="big" disabled={pinyinBad.length > 0} onClick={() => setSharing(!sharing)}>{sharing ? '收起分享' : '分享給學生（連結／QR）'}</button>
+            <button type="button" className="primary big" disabled={pinyinBad.length > 0} onClick={() => { markTaught(); onPractice({ ...list, taughtAt: list.taughtAt || today() }); }}>在這台裝置開始練習</button>
+            <button type="button" className="big" disabled={pinyinBad.length > 0} onClick={() => { if (!sharing) markTaught(); setSharing(!sharing); }}>{sharing ? '收起分享' : '分享給學生（連結／QR）'}</button>
+            <button type="button" className="big" disabled={pinyinBad.length > 0} onClick={() => { saveList(list); window.location.hash = `#/print/${list.id}/listen`; }}>列印紙本測驗單</button>
             <button type="button" className="big" disabled={pinyinBad.length > 0 || exporting} onClick={exportHtml}>{exporting ? '準備中…' : '下載 HTML 檔'}</button>
           </div>
           <p className="hint">HTML 檔可以放進雲端硬碟、Classroom 或隨身碟，雙擊就能練習，不用連網。練習紀錄存在打開它的那台電腦，從右上角「老師」匯出。</p>

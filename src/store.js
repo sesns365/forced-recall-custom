@@ -16,6 +16,18 @@ export function saveList(list) {
 }
 export const deleteList = (id) => write(LISTS, loadLists().filter((l) => l.id !== id));
 export const getList = (id) => loadLists().find((l) => l.id === id);
+export function patchList(id, patch) {
+  const lists = loadLists();
+  const i = lists.findIndex((l) => l.id === id);
+  if (i < 0) return false;
+  lists[i] = { ...lists[i], ...patch };
+  return write(LISTS, lists);
+}
+// 教學日期（第一次分享、下載或在這台練習的那天），保留測驗提醒依這天計算
+export const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 
 export const loadDone = (key) => new Set(read(DONE + key, []));
 export const saveDone = (key, set) => write(DONE + key, [...set]);

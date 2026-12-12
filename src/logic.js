@@ -1,6 +1,9 @@
 // 純邏輯：不依賴瀏覽器與 import.meta，方便用 node --test 測試。
 
 export const ATTEMPTS = 4;
+// 錯 2 遍以上回到「拆」再練，最多練幾輪
+export const MAX_ROUNDS = 3;
+export const ORDERS = [['each', '一個字連寫 4 遍'], ['rotate', '輪流寫（每個字輪流寫 1 遍，共 4 輪）']];
 export const OBSERVE_SECONDS = 5;
 // 每累積這麼多筆未匯出的紀錄，就提醒老師匯出備份。
 export const EXPORT_REMIND_EVERY = 5;
@@ -202,8 +205,9 @@ export function mergeExports(exportLists) {
 export function toCsv(records) {
   const rows = [CSV_HEADER.split(',')];
   for (const s of records.sessions) {
+    const prefix = s.round > 1 ? `r${s.round}-` : '';
     s.attempts.forEach((a, i) => {
-      rows.push(['recall', s.at, s.seat, s.lesson, s.char, s.word, `attempt${i + 1}`, a.blank ? 'blank' : 'written', a.self ?? '', a.peeks ?? 0]);
+      rows.push(['recall', s.at, s.seat, s.lesson, s.char, s.word, `${prefix}attempt${i + 1}`, a.blank ? 'blank' : 'written', a.self ?? '', a.peeks ?? 0]);
     });
     if (s.correction) rows.push(['correction', s.at, s.seat, s.lesson, s.char, s.word, 'written', '', '', '']);
   }
@@ -327,7 +331,7 @@ export function partsProblem(partList, strokeCount) {
 // 格式：{ v:1, t: 標題, e: [[語詞, 注音, 目標字位置, 挖空句, 部件?, 口訣?]], s: 練習設定 }
 // 練習設定 s：{ n: 筆畫報讀 1/0, q: 隨堂測驗方式（'' 表示不測）, k: 老師密碼 }
 // 部件只有老師改過才放進去：[[名稱, 筆畫...], ...]；null 代表不拆
-export const DEFAULT_SETTINGS = { narrate: false, quiz: true, quizMode: 'teacher', pin: '', speed: 'normal', zhuyin: true };
+export const DEFAULT_SETTINGS = { narrate: false, quiz: true, quizMode: 'teacher', pin: '', speed: 'normal', zhuyin: true, order: 'each', relearn: true };
 // 筆順動畫速度：每一筆的畫出速度、筆與筆之間的停頓（毫秒）
 export const SPEEDS = { slow: { label: '慢', stroke: 0.4, gap: 1000 }, normal: { label: '正常', stroke: 0.8, gap: 600 }, fast: { label: '快', stroke: 1.4, gap: 300 } };
 
@@ -338,13 +342,15 @@ export function packSettings(st = DEFAULT_SETTINGS) {
   if (st.pin) out.k = String(st.pin);
   if (st.speed && st.speed !== 'normal' && SPEEDS[st.speed]) out.p = st.speed;
   if (st.zhuyin === false) out.z = 0;
+  if (st.order === 'rotate') out.o = 'r';
+  if (st.relearn === false) out.r = 0;
   return out;
 }
 
 export function unpackSettings(s) {
   if (!s || typeof s !== 'object') return { ...DEFAULT_SETTINGS };
   const mode = TEST_MODES.some(([m]) => m === s.q) ? s.q : '';
-  return { narrate: s.n === 1, quiz: Boolean(mode), quizMode: mode || 'teacher', pin: typeof s.k === 'string' ? s.k : '', speed: SPEEDS[s.p] ? s.p : 'normal', zhuyin: s.z !== 0 };
+  return { narrate: s.n === 1, quiz: Boolean(mode), quizMode: mode || 'teacher', pin: typeof s.k === 'string' ? s.k : '', speed: SPEEDS[s.p] ? s.p : 'normal', zhuyin: s.z !== 0, order: s.o === 'r' ? 'rotate' : 'each', relearn: s.r !== 0 };
 }
 
 export function packList(list, settings) {
@@ -354,7 +360,10 @@ export function packList(list, settings) {
     ...(settings ? { s: packSettings(settings) } : {}),
     e: list.items.map((it) => {
       const row = [it.word, it.pinyin, it.targetIdx, it.sentence || ''];
-      if (it.parts !== undefined) row.push(it.parts && it.parts.map((p) => [p.label, ...p.strokes]), it.mnemonic || '');
+      // 進階欄位：[部件（0=自動、null=不拆）, 口訣, 易錯提醒, 句子讀音修正]
+      if (it.parts !== undefined || it.tips || it.zy) {
+        row.push(it.parts === undefined ? 0 : it.parts && it.parts.map((p) => [p.label, ...p.strokes]), it.mnemonic || '', it.tips || '', it.zy || 0);
+      }
       return row;
     }),
   };
@@ -366,12 +375,18 @@ export function unpackList(data) {
     title: String(data.t || ''),
     settings: unpackSettings(data.s),
     items: data.e.map((row) => {
-      const [word, pinyin, targetIdx, sentence, parts, mnemonic] = row;
+      const [word, pinyin, targetIdx, sentence, parts, mnemonic, tips, zy] = row;
       if (typeof word !== 'string' || !Number.isInteger(targetIdx) || !Array.from(word)[targetIdx]) throw new Error('連結內容不完整');
       const item = { word, pinyin: String(pinyin || ''), targetIdx, sentence: String(sentence || '') };
       if (row.length > 4) {
-        item.parts = Array.isArray(parts) ? parts.map(([label, ...strokes]) => ({ label: String(label), strokes: strokes.filter(Number.isInteger) })) : null;
-        item.mnemonic = String(mnemonic || '');
+        if (parts !== 0) {
+          item.parts = Array.isArray(parts) ? parts.map(([label, ...strokes]) => ({ label: String(label), strokes: strokes.filter(Number.isInteger) })) : null;
+          item.mnemonic = String(mnemonic || '');
+        }
+        if (tips) item.tips = String(tips).slice(0, 80);
+        if (zy && typeof zy === 'object') {
+          item.zy = Object.fromEntries(Object.entries(zy).filter(([k, v]) => /^\d+$/.test(k) && Number.isInteger(v) && v >= -1 && v < 16));
+        }
       }
       return item;
     }),
@@ -383,11 +398,12 @@ export function toLesson(list, autoParts) {
   const parts = { ...autoParts };
   for (const it of list.items) {
     const c = targetOf(it);
+    if (it.tips) parts[c] = { ...(parts[c] || {}), tips: it.tips };
     if (it.parts === null) parts[c] = { ...(autoParts[c] || {}), parts: [], mnemonic: '' };
     else if (it.parts) parts[c] = { ...(autoParts[c] || {}), parts: it.parts, mnemonic: it.mnemonic || autoMnemonic(it.parts, c) };
   }
   return {
-    lesson: { id: 'custom', label: list.title || '自訂生字', title: list.title, entries: list.items.map(({ word, pinyin, targetIdx, sentence }) => ({ word, pinyin, targetIdx, sentence })) },
+    lesson: { id: 'custom', label: list.title || '自訂生字', title: list.title, entries: list.items.map(({ word, pinyin, targetIdx, sentence, zy }) => ({ word, pinyin, targetIdx, sentence, ...(zy ? { zy } : {}) })) },
     parts,
   };
 }

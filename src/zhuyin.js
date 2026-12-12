@@ -113,7 +113,8 @@ export function makeZhuyin(data) {
     return j < 0 ? undefined : j;
   };
 
-  return { annotate, readingIndex };
+  const readingsOf = (c) => readings[c] || null;
+  return { annotate, readingIndex, readingsOf };
 }
 
 export const withSelector = (u) => u.c + (u.vs === -1 ? String.fromCodePoint(VS_BASE) : u.vs > 0 ? String.fromCodePoint(VS_BASE + u.vs) : '');

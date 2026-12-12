@@ -10,6 +10,7 @@ import { getActiveTest, setActiveTest } from './records.js';
 import { encodeList, decodeList } from './share.js';
 import { embedded } from './embedded.js';
 import QuickSettings from './QuickSettings.jsx';
+import PrintSheet from './PrintSheet.jsx';
 
 const BASE = import.meta.env.BASE_URL;
 const GATE_KEY = 'recall-custom:gate'; // 學生裝置記住連結裡的老師密碼
@@ -22,6 +23,7 @@ function parseRoute() {
   const [page, arg, a2, a3] = window.location.hash.replace(/^#\/?/, '').split('/');
   if (page === 't') return { page: 'teacher' };
   if (page === 'fin') return { page: 'fin' };
+  if (page === 'print' && arg) return { page: 'print', id: arg, mode: a2 === 'zhuyin' ? 'zhuyin' : 'listen' };
   if (embedded()) return { page: 'practice', code: embedded().code, fromTeacher: false };
   if (page === 'edit') return { page: 'edit', id: arg || 'new' };
   if (page === 'p' && arg) return { page: 'practice', code: arg, fromTeacher: a2 === 't' };
@@ -211,6 +213,8 @@ function PracticePage({ code, fromTeacher, seat, onSeat, onStartTest }) {
           narrate={st.narrate}
           speed={st.speed}
           zhuyin={zyOn}
+          order={st.order}
+          relearn={st.relearn}
           progressKey={`${hashText(code)}:${seat}`}
           onFinished={st.quiz ? () => onStartTest({ lesson: { label: state.lesson.label, entries: state.lesson.entries }, mode: st.quizMode, delay: 'immediate', entryIndex: 0, startedAt: new Date().toISOString() }) : null}
         />
@@ -282,6 +286,11 @@ export default function App() {
 
   if (route.page === 'practice') {
     return <PracticePage key={route.code} code={route.code} fromTeacher={route.fromTeacher} seat={seat} onSeat={changeSeat} onStartTest={startTest} />;
+  }
+  if (route.page === 'print') {
+    const list = getList(route.id);
+    if (!list) return <main><p className="warn">找不到這個練習頁。</p></main>;
+    return <PrintSheet list={list} mode={route.mode} onBack={() => window.history.back()} />;
   }
   if (route.page === 'fin') {
     return (

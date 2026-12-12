@@ -43,7 +43,9 @@ export function sentenceUnits(engine, entry) {
     at = entry.targetIdx;
   }
   const start = at - entry.targetIdx;
-  return { units: engine.annotate(chars.join(''), wordLocks(engine, entry, start)), at };
+  // 老師在預覽點字改過的讀音（位置以填入目標字後的句子計算）
+  const locks = { ...(entry.zy || {}), ...wordLocks(engine, entry, start) };
+  return { units: engine.annotate(chars.join(''), locks), at, wordStart: start, wordLen: Array.from(entry.word).length };
 }
 
 export function wordUnits(engine, entry) {
@@ -51,8 +53,18 @@ export function wordUnits(engine, entry) {
 }
 
 // units → 畫面。mask：回想階段，目標字換成「＿＿」、句中其他相同的字換成「○」（都不帶注音）
-export function ZhuyinUnits({ units, at = -1, mask = false, className = '' }) {
+export function ZhuyinUnits({ units, at = -1, mask = false, className = '', onPick, isPickable }) {
   const target = at >= 0 ? units[at]?.c : '';
+  // 老師預覽：破音字可以點一下換讀音
+  if (onPick) {
+    return (
+      <span className={`zy-text ${className}`}>
+        {units.map((u, i) => (isPickable?.(i, u) ? (
+          <button key={i} type="button" className="zy-pick" title="點一下換讀音" onClick={() => onPick(i, u)}>{withSelector(u)}</button>
+        ) : <span key={i} className={i === at ? 'target' : undefined}>{withSelector(u)}</span>))}
+      </span>
+    );
+  }
   const parts = [];
   let buf = '';
   const flush = () => { if (buf) { parts.push(buf); buf = ''; } };
