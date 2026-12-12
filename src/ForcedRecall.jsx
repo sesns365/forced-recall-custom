@@ -21,7 +21,7 @@ const PEEK_SECONDS = 3;
 // → ④ 蓋（遮住連寫 4 遍，中間不回饋）→ ⑤ 對（揭開核對，有錯再訂正）
 // 這台裝置、這個代號在這個練習頁已完成的字（progressKey 區分不同練習頁與代號）
 // 每個字練完存一筆紀錄（含 4 遍字跡與自我檢核），老師在後台匯出。
-export default function ForcedRecall({ lesson, parts, progressKey, seat, narrate = false, onFinished }) {
+export default function ForcedRecall({ lesson, parts, progressKey, seat, narrate = false, speed = 'normal', onFinished }) {
   const [doneChars, setDoneChars] = useState(() => loadDone(progressKey));
   // 回來練習時，從還沒完成的字開始；全部完成就到結束畫面
   const [entryIndex, setEntryIndex] = useState(() => {
@@ -240,7 +240,7 @@ export default function ForcedRecall({ lesson, parts, progressKey, seat, narrate
           {strokeError && <p role="alert" className="warn">{strokeError}</p>}
           {!stroke && !strokeError && <p role="status">正在載入筆順…</p>}
           {stroke && subKey === 'watch' && (
-            <StrokeWriter key="watch" data={stroke} mode="watch" narrate={narrate} char={char} onDone={() => setSubDone((d) => ({ ...d, watch: true }))} />
+            <StrokeWriter key="watch" data={stroke} mode="watch" narrate={narrate} char={char} speed={speed} onDone={() => setSubDone((d) => ({ ...d, watch: true }))} />
           )}
           {stroke && subKey === 'practice' && (
             <PracticeWrite
@@ -248,6 +248,7 @@ export default function ForcedRecall({ lesson, parts, progressKey, seat, narrate
               char={char}
               onDone={() => setSubDone((d) => ({ ...d, practice: true }))}
               narrate={narrate}
+              speed={speed}
             />
           )}
           {stroke && subKey === 'paint' && (

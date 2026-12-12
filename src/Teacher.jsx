@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import Grade from './Grade.jsx';
 import Merge from './Merge.jsx';
 import { TestSetup } from './Test.jsx';
-import { DEFAULT_SETTINGS, DELAYS, TEST_MODES, EXPORT_REMIND_EVERY, exportFiles, targetOf } from './logic.js';
+import { DEFAULT_SETTINGS, SPEEDS, DELAYS, TEST_MODES, EXPORT_REMIND_EVERY, exportFiles, targetOf } from './logic.js';
 import { loadRecords, getUnexported, getExportedAt, markExported, CHANGED_EVENT } from './records.js';
 import { loadLists, loadSeen, loadSettings, saveSettings, loadSeat } from './store.js';
 import { encodeList, testUrl } from './share.js';
@@ -39,6 +39,14 @@ function Settings() {
       {s.narrate && (
         <button type="button" className="small" onClick={() => speak('一，橫。二，豎鉤。三，窕。')}>試聽（以「扌」為例）</button>
       )}
+      <div className="field">
+        筆順動畫速度
+        <div className="row left" role="radiogroup" aria-label="筆順動畫速度">
+          {Object.entries(SPEEDS).map(([k, v]) => (
+            <button key={k} type="button" role="radio" aria-checked={(s.speed || 'normal') === k} className={(s.speed || 'normal') === k ? 'primary' : ''} onClick={() => change({ speed: k })}>{v.label}</button>
+          ))}
+        </div>
+      </div>
       <label className="check">
         <input type="checkbox" checked={s.quiz} onChange={(e) => change({ quiz: e.target.checked })} />
         練完全部的字，接著做隨堂測驗

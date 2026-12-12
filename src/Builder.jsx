@@ -4,7 +4,7 @@ import PartsEditor from './PartsEditor.jsx';
 import { WordZhuyin } from './Zhuyin.jsx';
 import { loadCurriculum, loadParts, loadStrokes, hasStrokes } from './data.js';
 import {
-  DEFAULT_SETTINGS, TEST_MODES, targetOf, extractChars, indexCurriculum, suggestPinyin, defaultEntry, blankFromPlain, plainFromBlank, autoMnemonic,
+  DEFAULT_SETTINGS, SPEEDS, TEST_MODES, targetOf, extractChars, indexCurriculum, suggestPinyin, defaultEntry, blankFromPlain, plainFromBlank, autoMnemonic,
 } from './logic.js';
 import { saveList, loadSettings } from './store.js';
 import { encodeList, practiceUrl } from './share.js';
@@ -188,7 +188,7 @@ function SharePanel({ list }) {
       <div className="share-side">
         <p className="hint">學生掃 QR code 或打開連結，輸入代號就能開始練習，不用登入。練習頁內容和老師設定都在連結裡，改了內容或設定要重新分享。</p>
         <p className="settings-line">
-          筆畫報讀：{settings.narrate ? '開' : '關'}｜隨堂測驗：{settings.quiz ? TEST_MODES.find(([m]) => m === settings.quizMode)?.[1] : '不做'}{settings.pin ? '｜有老師密碼' : ''}
+          筆順速度：{(SPEEDS[settings.speed] ?? SPEEDS.normal).label}｜筆畫報讀：{settings.narrate ? '開' : '關'}｜隨堂測驗：{settings.quiz ? TEST_MODES.find(([m]) => m === settings.quizMode)?.[1] : '不做'}{settings.pin ? '｜有老師密碼' : ''}
           （到首頁「老師專區」修改）
         </p>
         <input readOnly value={url} onFocus={(e) => e.target.select()} aria-label="練習連結" />

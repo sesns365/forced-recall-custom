@@ -201,6 +201,7 @@ function PracticePage({ code, fromTeacher, seat, onSeat, onStartTest }) {
           parts={state.parts}
           seat={seat}
           narrate={st.narrate}
+          speed={st.speed}
           progressKey={`${hashText(code)}:${seat}`}
           onFinished={st.quiz ? () => onStartTest({ lesson: { label: state.lesson.label, entries: state.lesson.entries }, mode: st.quizMode, delay: 'immediate', entryIndex: 0, startedAt: new Date().toISOString() }) : null}
         />

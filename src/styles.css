@@ -254,7 +254,7 @@ h2 { font-size: 1.15rem; margin: 0; }
 .home-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
 .home-card { border: 2px solid #e2e8f0; border-radius: 14px; padding: 10px 12px; display: grid; gap: 4px; background: #fff; }
 .home-card h2 { margin: 0; }
-.home-chars { font-size: 2rem; margin: 0; letter-spacing: .08em; white-space: nowrap; }
+.home-chars { font-size: 1.8rem; margin: 0; letter-spacing: .06em; line-height: 1.3; overflow-wrap: anywhere; }
 .home-card .row { justify-content: flex-start; }
 .home-more { margin-top: 12px; }
 .code-big { font-size: 2rem; width: 6em; text-align: center; }
@@ -384,3 +384,56 @@ textarea { font: inherit; font-size: 1.3rem; border: 2px solid #94a3b8; border-r
 .related { display: inline-block; text-align: left; }
 .related summary { cursor: pointer; text-align: center; color: #1d4ed8; }
 .related ul { margin: 6px 0 0; padding-left: 1.4em; display: grid; gap: 4px; }
+
+/* ===== 手機直式（學生掃 QR code 用手機開）：標題列精簡、步驟列縮小，主要圖像盡量放大 ===== */
+@media (max-width: 600px) {
+  main {
+    padding: 4px 8px 6px; gap: 4px;
+    --box: clamp(200px, min(92vw, calc(100dvh - 330px)), 480px);
+    --tall: clamp(260px, calc(100dvh - 300px), 700px);
+  }
+  header { gap: 6px; }
+  .head-left { min-width: 0; flex: 1; }
+  header h1 { font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .head-tools { gap: 4px; flex: none; }
+  .fullscreen { display: none; }
+  .seat { font-size: .85rem; white-space: nowrap; }
+  .seat input { width: 3em; min-height: 32px; padding: 2px 4px; margin-left: 2px; }
+  .teacher-link { min-height: 30px; padding: 2px 6px; }
+  .panel { padding: 6px 8px; }
+  .progress-row { flex-wrap: nowrap; gap: 6px; }
+  .progress-row .progress { font-size: .8rem; white-space: nowrap; }
+  .step-strip { gap: 3px; }
+  .step-strip img { width: 34px; height: 34px; border-width: 2px; border-radius: 8px; }
+  .step-strip span { font-size: .8rem; }
+  .step-strip li.on { transform: scale(1.06); }
+  .step-strip li.on img { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--c); }
+  .stage { gap: 6px; }
+  .substeps { flex-wrap: nowrap; gap: 4px; }
+  .substeps button { padding: 4px 6px; font-size: .85rem; min-height: 38px; }
+  .row { gap: 6px; }
+  .stage .row button:not(.big) { padding: 8px 10px; }
+  button.big { min-height: 48px; font-size: 1.1rem; padding: 8px 14px; }
+  .sentence { font-size: 1.15rem; }
+  .countdown { font-size: 1.15rem; }
+  .char-picker button { min-height: 44px; min-width: 44px; padding: 4px 8px; }
+  .practice-slots.covered .slot { width: 34px; height: 34px; }
+  .zy-cue { font-size: 1.3rem; }
+  .attempts { gap: 6px; }
+  .attempts img, .attempts .blank { width: clamp(70px, 40vw, 150px); }
+  .attempts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: center; }
+  .attempts img, .attempts .blank { width: min(36vw, 150px); }
+  .attempts figure .row { flex-wrap: nowrap; gap: 4px; }
+  .attempts figure .row button { padding: 2px 6px; font-size: .85rem; min-height: 34px; }
+  /* 老師端 */
+  .intro { grid-template-columns: 1fr; }
+  .item-list { grid-template-columns: 1fr; }
+  .share { justify-content: center; }
+}
+
+.speed-row { align-items: center; }
+.speed-label { color: #475569; font-size: .95rem; }
+
+/* 練習畫面：步驟列固定在上方，內容在剩下的空間置中 */
+main > .panel { display: flex; flex-direction: column; }
+main > .panel > .stage { flex: 1 0 auto; min-height: 0; }

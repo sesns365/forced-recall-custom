@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import HanziWriter from 'hanzi-writer';
 import { speak, speakAsync, stopSpeaking } from './speech.js';
+import { SPEEDS } from './logic.js';
 import { strokeNamesFor, strokeSpeech, strokeLabel } from './strokeNames.js';
 
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
@@ -9,7 +10,10 @@ const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 // 筆順資料由呼叫端提供（data: { strokes, medians }），不連網。
 // narrate：筆畫報讀（老師在後台開啟，預設關閉）。看筆順時一筆一筆播放並念「一，橫」；
 // 跟著寫時念出下一筆的名稱。
-export default function StrokeWriter({ data, mode, onDone, narrate = false, char = '' }) {
+export default function StrokeWriter({ data, mode, onDone, narrate = false, char = '', speed = 'normal' }) {
+  // 老師設定的速度為預設，看筆順時學生也可以自己改慢或快
+  const [mySpeed, setMySpeed] = useState(speed);
+  const pace = SPEEDS[mySpeed] ?? SPEEDS.normal;
   const box = useRef(null);
   const writer = useRef(null);
   const [run, setRun] = useState(0);
@@ -32,8 +36,8 @@ export default function StrokeWriter({ data, mode, onDone, narrate = false, char
       highlightColor: '#f97316',
       drawingColor: '#183f86',
       drawingWidth: 22,
-      strokeAnimationSpeed: 0.8,
-      delayBetweenStrokes: 600,
+      strokeAnimationSpeed: pace.stroke,
+      delayBetweenStrokes: pace.gap,
       showHintAfterMisses: 2,
       highlightOnComplete: true,
     });
@@ -57,7 +61,7 @@ export default function StrokeWriter({ data, mode, onDone, narrate = false, char
             try { Promise.resolve(w.animateStroke(i, { onComplete: () => resolve() })).catch(() => resolve()); } catch { resolve(); }
           });
           await Promise.all([speakAsync(strokeSpeech(i + 1, names?.[i])), stroke]);
-          await wait(250);
+          await wait(Math.round(pace.gap / 2));
         }
         if (live) { setStatus('播放完成。'); onDone?.(); }
       })();
@@ -87,7 +91,7 @@ export default function StrokeWriter({ data, mode, onDone, narrate = false, char
       try { w.pauseAnimation(); } catch { /* 沒有進行中的動畫 */ }
       writer.current = null;
     };
-  }, [data, mode, run, narrate]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [data, mode, run, narrate, mySpeed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="writer">
@@ -98,7 +102,15 @@ export default function StrokeWriter({ data, mode, onDone, narrate = false, char
         <div ref={box} className="writer-layer" />
       </div>
       <p role="status" className="countdown">{status}</p>
-      {mode === 'watch' && <button type="button" onClick={() => setRun((v) => v + 1)}>再看一次</button>}
+      {mode === 'watch' && (
+        <div className="row speed-row">
+          <button type="button" onClick={() => setRun((v) => v + 1)}>再看一次</button>
+          <span className="speed-label">速度</span>
+          {Object.entries(SPEEDS).map(([k, v]) => (
+            <button key={k} type="button" className="small" aria-pressed={mySpeed === k} onClick={() => { setMySpeed(k); }}>{v.label}</button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
