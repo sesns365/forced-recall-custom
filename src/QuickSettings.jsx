@@ -19,7 +19,7 @@ export function applyTheme(theme) {
 }
 
 // 標題列右上角的「⚙ 設定」：外觀；練習畫面另外有注音開關
-export default function QuickSettings({ zhuyin, onZhuyin }) {
+export default function QuickSettings({ zhuyin, onZhuyin, children }) {
   const [theme, setTheme] = useState(loadTheme);
   useEffect(() => { applyTheme(theme); }, [theme]);
   return (
@@ -35,6 +35,7 @@ export default function QuickSettings({ zhuyin, onZhuyin }) {
             </div>
           </div>
         )}
+        {children}
         <div className="quick-group">
           <span>外觀</span>
           <div className="row left">

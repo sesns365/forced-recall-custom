@@ -1,5 +1,6 @@
 // 資料讀取：課本語詞、自動部件、筆順（public/ 底下的靜態檔）
 import { embedded } from './embedded.js';
+import { validLib, loadLocalLib, libToParts } from './lib.js';
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -13,7 +14,23 @@ let curriculum;
 export const loadCurriculum = () => (curriculum ??= getJson('data/curriculum.json').catch((e) => { curriculum = undefined; throw e; }));
 
 let parts;
-export const loadParts = () => (parts ??= (embedded() ? Promise.resolve(embedded().parts) : getJson('data/parts.json')).catch((e) => { parts = undefined; throw e; }));
+// 自動部件 ← 全站口訣庫（public/data/parts-lib.json）← 這台裝置的口訣庫
+let base;
+// 自動部件＋全站口訣庫（不含這台裝置的口訣庫）
+export const loadBaseParts = () => (base ??= Promise.all([getJson('data/parts.json'), getJson('data/parts-lib.json').catch(() => ({}))]).then(([auto, site]) => {
+  const merged = { ...auto };
+  for (const [c, e] of Object.entries(validLib(site))) merged[c] = { ...(auto[c] || {}), ...libToParts(e) };
+  return merged;
+}).catch((e) => { base = undefined; throw e; }));
+
+async function buildParts() {
+  if (embedded()) return embedded().parts;
+  const merged = { ...(await loadBaseParts()) };
+  for (const [c, e] of Object.entries(loadLocalLib())) merged[c] = { ...(merged[c] || {}), ...libToParts(e) };
+  return merged;
+}
+export const loadParts = () => (parts ??= buildParts().catch((e) => { parts = undefined; throw e; }));
+export const resetParts = () => { parts = undefined; };
 
 const strokeCache = new Map();
 export function loadStrokes(char) {

@@ -3,9 +3,10 @@ import { toCsv } from './logic.js';
 import { loadRecords, CHANGED_EVENT } from './records.js';
 import { readZip } from './zip.js';
 import { parseCsv, summarize, summaryCsv, percent } from './summary.js';
+import { loadCollected, clearCollected } from './turnin.js';
 
 // 成績總表：這台裝置的紀錄，或一次選取多台裝置匯出的 ZIP（也可以選「匯入合併」產生的 ZIP）
-export default function Summary() {
+export default function Summary({ refresh = 0 }) {
   const [source, setSource] = useState('local');
   const [imported, setImported] = useState(null);
   const [error, setError] = useState('');
@@ -16,7 +17,12 @@ export default function Summary() {
     window.addEventListener(CHANGED_EVENT, on);
     return () => window.removeEventListener(CHANGED_EVENT, on);
   }, []);
-  const rows = useMemo(() => (source === 'local' ? parseCsv(toCsv(loadRecords())) : imported?.rows ?? []), [source, imported, tick]);
+  const rows = useMemo(() => {
+    if (source === 'local') return parseCsv(toCsv(loadRecords()));
+    if (source === 'collected') return loadCollected();
+    return imported?.rows ?? [];
+  }, [source, imported, tick, refresh]);
+  const collectedCount = useMemo(() => new Set(loadCollected().map((r) => r.code + r.lesson)).size, [tick]);
   const sum = useMemo(() => summarize(rows), [rows]);
 
   async function pick(event) {
@@ -53,6 +59,7 @@ export default function Summary() {
     <div className="summary">
       <div className="row left">
         <button type="button" aria-pressed={source === 'local'} onClick={() => setSource('local')}>這台裝置</button>
+        <button type="button" aria-pressed={source === 'collected'} onClick={() => setSource('collected')}>收到的交件（{collectedCount}）</button>
         <label className="button-link">
           選多台裝置的 ZIP
           <input type="file" accept=".zip,application/zip" multiple hidden onChange={pick} />
@@ -61,6 +68,11 @@ export default function Summary() {
         <button type="button" className="primary" disabled={!sum.items.length} onClick={download}>下載總表（CSV）</button>
       </div>
       {error && <p className="warn">{error}</p>}
+      {source === 'collected' && (
+        <p className="hint">學生用 QR code 交件的紀錄（不含字跡）。測驗要在學生裝置批改後再交件，才會有 ○△×。
+          {collectedCount > 0 && <button type="button" className="small" onClick={() => { if (window.confirm('清除收到的交件？')) { clearCollected(); setTick((n) => n + 1); } }}>清除收到的交件</button>}
+        </p>
+      )}
       {!sum.items.length ? <p className="hint">還沒有紀錄。</p> : (
         <>
           <h3>每位學生</h3>

@@ -4,6 +4,7 @@ import { DELAYS, TEST_MODES, targetOf, zhuyinOf, intervalDays } from './logic.js
 import { addRetention, loadRecords, getActiveTest, setActiveTest } from './records.js';
 import { speak } from './speech.js';
 import { ZhuyinColumn } from './Zhuyin.jsx';
+import { TurnInButton } from './TurnIn.jsx';
 
 const HOLD_MS = 3000;
 
@@ -127,6 +128,7 @@ export function TestRunner({ seat, test, onExit }) {
         <div className="stage">
           <h2>測驗完成！</h2>
           <p className="hint">請交給老師。</p>
+          <TurnInButton seat={seat} label={lesson.label} />
           <button type="button" className="primary big" onClick={onExit}>回到首頁</button>
         </div>
       ) : (

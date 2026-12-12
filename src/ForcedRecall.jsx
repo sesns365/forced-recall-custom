@@ -5,6 +5,8 @@ import { LearnStep, PartsStep, ObserveStep, RecallStep, CheckStep, useStroke } f
 import { ATTEMPTS, MAX_ROUNDS, targetOf, partsFor } from './logic.js';
 import { loadDone, saveDone, clearDone, loadPracticeState, savePracticeState, clearPracticeState } from './store.js';
 import { addSession } from './records.js';
+import { TurnInButton } from './TurnIn.jsx';
+import { DoneRewards } from './Encourage.jsx';
 
 // 五大步驟：① 讀 → ② 拆（部件＋口訣）→ ③ 看（記住字形）→ ④ 蓋（遮住寫 4 遍，中間不回饋）→ ⑤ 對（核對、訂正）
 // order：'each' 一個字連寫 4 遍；'rotate' 輪流寫（全部的字先讀拆看，再每個字輪流寫 1 遍，共 4 輪，最後逐字核對）
@@ -14,7 +16,7 @@ const PHASE_STEP = { learn: 0, parts: 1, observe: 2, recall: 3, check: 4 };
 
 export default function ForcedRecall({
   lesson, parts, progressKey, seat, narrate = false, speed = 'normal', zhuyin: zhuyinOn = true,
-  order = 'each', relearn = true, onFinished,
+  order = 'each', relearn = true, lite = false, onFinished,
 }) {
   const engine = useZhuyinEngine(zhuyinOn);
   const entries = lesson.entries;
@@ -115,7 +117,8 @@ export default function ForcedRecall({
       setMessage('儲存失敗，瀏覽器儲存空間可能已滿，請老師到「老師專區」匯出紀錄。');
       return;
     }
-    setMessage('');
+    setMessage(again ? '這個字很重要，我們再練一次就會更熟！' : `⭐ 「${char}」得到一顆星！`);
+    setTimeout(() => setMessage(''), 2200);
     let nextDone = done;
     let nextRelearn = relearnNext;
     if (again) {
@@ -170,7 +173,7 @@ export default function ForcedRecall({
     else progress = `第 ${pos + 1} ／ ${m} 字`;
   }
   const round = roundOf(char);
-  const relearnNote = round > 1 ? `再練一輪（第 ${round} 輪）：重新拆部件、唸口訣，再遮住寫 4 遍。` : '';
+  const relearnNote = round > 1 ? `再練一次（第 ${round} 輪）：重新拆部件、唸口訣，再遮住寫 4 遍，你會越來越熟！` : '';
 
   return (
     <section className="panel">
@@ -184,7 +187,7 @@ export default function ForcedRecall({
 
       {phase === 'learn' && entry && <LearnStep key={`l${idx}`} entry={entry} engine={engine} picker={charPicker} onNext={() => nextStudy('learn')} />}
       {phase === 'parts' && entry && (
-        <PartsStep key={`p${idx}-${round}`} char={char} stroke={stroke} partList={partList} info={info} narrate={narrate} speed={speed} note={relearnNote} onDone={() => nextStudy('parts')} />
+        <PartsStep key={`p${idx}-${round}`} char={char} stroke={stroke} partList={partList} info={info} narrate={narrate} speed={speed} lite={lite} note={relearnNote} onDone={() => nextStudy('parts')} />
       )}
       {phase === 'observe' && entry && <ObserveStep key={`o${idx}-${round}`} char={char} stroke={stroke} info={info} onDone={() => nextStudy('observe')} />}
       {phase === 'recall' && entry && (
@@ -215,20 +218,22 @@ export default function ForcedRecall({
 
       {phase === 'done' && (
         <div className="stage">
-          <h2>⭐ 這一頁的 {entries.length} 個字都完成了！</h2>
+          <h2>這一頁的 {entries.length} 個字都完成了！</h2>
+          <DoneRewards seat={seat} label={lesson.label} entries={entries} />
           {onFinished && (
             <>
               <p className="hint">接下來是隨堂測驗：開始後不能回來看字。</p>
               <button type="button" className="primary big" onClick={onFinished}>開始隨堂測驗</button>
             </>
           )}
+          <TurnInButton seat={seat} label={lesson.label} />
           {order === 'each' && <p className="hint">想再練哪一個字？</p>}
           {charPicker}
           <button type="button" onClick={restart}>全部重新練習</button>
         </div>
       )}
 
-      {message && <p role="status" className="message">{message}</p>}
+      {message && <p role="status" className="toast">{message}</p>}
     </section>
   );
 }

@@ -11,6 +11,9 @@ import { encodeList, decodeList } from './share.js';
 import { embedded } from './embedded.js';
 import QuickSettings from './QuickSettings.jsx';
 import PrintSheet from './PrintSheet.jsx';
+import LibPage from './LibPage.jsx';
+import { CollectPage } from './TurnIn.jsx';
+import { ParentGuide } from './Encourage.jsx';
 
 const BASE = import.meta.env.BASE_URL;
 const GATE_KEY = 'recall-custom:gate'; // 學生裝置記住連結裡的老師密碼
@@ -22,6 +25,8 @@ const GATE_OK = 'recall-custom:gateOk'; // 這次開啟已輸入過密碼
 function parseRoute() {
   const [page, arg, a2, a3] = window.location.hash.replace(/^#\/?/, '').split('/');
   if (page === 't') return { page: 'teacher' };
+  if (page === 'lib') return { page: 'lib' };
+  if (page === 'c' && arg) return { page: 'collect', code: arg };
   if (page === 'fin') return { page: 'fin' };
   if (page === 'print' && arg) return { page: 'print', id: arg, mode: a2 === 'zhuyin' ? 'zhuyin' : 'listen' };
   if (embedded()) return { page: 'practice', code: embedded().code, fromTeacher: false };
@@ -111,6 +116,7 @@ function AskSeat({ label, onDone }) {
       <h2>請先輸入你的代號</h2>
       <input className="code-big" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="例如 7" />
       <button type="button" className="primary big" disabled={!cleanSeat(draft)} onClick={() => onDone(cleanSeat(draft))}>{label}</button>
+      <ParentGuide />
     </section>
   );
 }
@@ -162,6 +168,7 @@ function Home({ seat }) {
           <div className="row left">
             <button type="button" className="primary big" onClick={() => goto('#/edit/new')}>＋ 建立練習頁</button>
             <button type="button" className="big" onClick={enterTeacher}>老師專區</button>
+            <button type="button" className="big" onClick={() => goto('#/lib')}>部件口訣庫</button>
           </div>
           {!pinOf() && <p className="hint">這台裝置也給學生用的話，建議到「老師專區 → 老師設定」設老師密碼，學生就不能建立、編輯或刪除練習頁。</p>}
         </div>
@@ -257,7 +264,7 @@ function PracticePage({ code, fromTeacher, seat, onSeat, onStartTest }) {
         <div className="head-tools">
           {seat && <SeatInput seat={seat} onChange={(v) => onSeat(cleanSeat(v))} />}
           <FullscreenButton />
-          <QuickSettings zhuyin={zyOn} onZhuyin={chooseZy} />
+          <QuickSettings zhuyin={zyOn} onZhuyin={chooseZy}><ParentGuide /></QuickSettings>
           <button type="button" className="teacher-link" onClick={enterTeacher}>老師</button>
         </div>
       </header>
@@ -275,6 +282,7 @@ function PracticePage({ code, fromTeacher, seat, onSeat, onStartTest }) {
           zhuyin={zyOn}
           order={st.order}
           relearn={st.relearn}
+          lite={st.lite}
           progressKey={`${hashText(code)}:${seat}`}
           onFinished={st.quiz ? () => onStartTest({ lesson: { label: state.lesson.label, entries: state.lesson.entries }, mode: st.quizMode, delay: 'immediate', entryIndex: 0, startedAt: new Date().toISOString() }) : null}
         />
@@ -353,6 +361,9 @@ export default function App() {
     if (!list) return <main><p className="warn">找不到這個練習頁。</p></main>;
     return <PrintSheet list={list} mode={route.mode} onBack={() => window.history.back()} />;
   }
+  if (route.page === 'collect') {
+    return <main className="teacher"><header><h1>收交件</h1></header><div className="panel"><CollectPage code={route.code} /></div></main>;
+  }
   if (route.page === 'fin') {
     return (
       <main>
@@ -369,14 +380,15 @@ export default function App() {
 
   const editing = route.page === 'edit';
   const teacher = route.page === 'teacher';
-  const gated = (editing || teacher) && locked();
+  const library = route.page === 'lib';
+  const gated = (editing || teacher || library) && locked();
   const initial = editing && !gated ? (getList(route.id) ?? newList()) : null;
-  const title = editing ? (route.id === 'new' ? '建立練習頁' : '編輯練習頁') : teacher ? '老師專區' : '強制回憶寫字・自選生字';
+  const title = editing ? (route.id === 'new' ? '建立練習頁' : '編輯練習頁') : teacher ? '老師專區' : library ? '部件口訣庫' : '強制回憶寫字・自選生字';
   return (
     <main className="teacher">
       <header>
         <div className="head-left">
-          {(editing || teacher) && <button type="button" className="back" onClick={() => goto('#/')}>{embedded() ? '回到練習' : '首頁'}</button>}
+          {(editing || teacher || library) && <button type="button" className="back" onClick={() => goto('#/')}>{embedded() ? '回到練習' : '首頁'}</button>}
           {!embedded() && <img src={`${BASE}icon.svg`} alt="" width="30" height="30" />}
           <h1>{title}</h1>
         </div>
@@ -390,7 +402,8 @@ export default function App() {
         {gated && <PinGate onOk={() => setGateTick((n) => n + 1)} />}
         {!gated && editing && <Builder key={initial.id} initial={initial} onPractice={practiceOnThisDevice} />}
         {!gated && teacher && <Teacher onStartTest={startTest} offline={Boolean(embedded())} />}
-        {!editing && !teacher && <Home seat={seat} />}
+        {!gated && library && <LibPage />}
+        {!editing && !teacher && !library && <Home seat={seat} />}
       </div>
     </main>
   );

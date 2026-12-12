@@ -71,11 +71,11 @@ test('分享碼：打包再解開內容不變；老師改的部件覆蓋自動�
     ],
   };
   const back = unpackList(JSON.parse(JSON.stringify(packList(list))));
-  assert.deepEqual(back.settings, { narrate: false, quiz: true, quizMode: 'teacher', pin: '', speed: 'normal', zhuyin: true, order: 'each', relearn: true });
+  assert.deepEqual(back.settings, { narrate: false, quiz: true, quizMode: 'teacher', pin: '', speed: 'normal', zhuyin: true, order: 'each', relearn: true, lite: false });
   delete back.settings;
   assert.deepEqual(back, list);
-  const withSettings = unpackList(JSON.parse(JSON.stringify(packList(list, { narrate: true, quiz: true, quizMode: 'zhuyin', pin: '1234', speed: 'slow', zhuyin: false, order: 'rotate', relearn: false }))));
-  assert.deepEqual(withSettings.settings, { narrate: true, quiz: true, quizMode: 'zhuyin', pin: '1234', speed: 'slow', zhuyin: false, order: 'rotate', relearn: false });
+  const withSettings = unpackList(JSON.parse(JSON.stringify(packList(list, { narrate: true, quiz: true, quizMode: 'zhuyin', pin: '1234', speed: 'slow', zhuyin: false, order: 'rotate', relearn: false, lite: true }))));
+  assert.deepEqual(withSettings.settings, { narrate: true, quiz: true, quizMode: 'zhuyin', pin: '1234', speed: 'slow', zhuyin: false, order: 'rotate', relearn: false, lite: true });
   const auto = { 究: { parts: [{ label: 'x', strokes: [0] }], mnemonic: 'x' }, 山: { parts: [{ label: '凵', strokes: [1, 2] }] } };
   const { lesson, parts } = toLesson(back, auto);
   assert.equal(lesson.entries.length, 4);

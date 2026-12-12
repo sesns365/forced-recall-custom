@@ -25,7 +25,7 @@ function lessonChars(lesson) {
   return [...out.entries()];
 }
 
-function BookPicker({ books, selected, onToggle, onAddAll }) {
+export function BookPicker({ books, selected, onToggle, onAddAll }) {
   const [pick, setPick] = useState(() => {
     try { return JSON.parse(localStorage.getItem(PICK_KEY)) || { pub: '南一', grade: 5, lesson: 0 }; } catch { return { pub: '南一', grade: 5, lesson: 0 }; }
   });
@@ -183,6 +183,61 @@ function ItemCard({ item, index, total, curriculumIndex, autoParts, onChange, on
   );
 }
 
+// 給個別學生的連結：只練其中幾個字、用不同的設定
+function PersonalLink({ list, base }) {
+  const all = list.items.map(targetOf);
+  const [pick, setPick] = useState(all);
+  const [who, setWho] = useState('');
+  const [st, setSt] = useState(base);
+  const [url, setUrl] = useState('');
+  const [qr, setQr] = useState('');
+  const chosen = pick.filter((c) => all.includes(c));
+  useEffect(() => {
+    if (!chosen.length) { setUrl(''); setQr(''); return undefined; }
+    let live = true;
+    const sub = { ...list, title: `${list.title || '練習頁'}${who ? `（${who}）` : ''}`, items: list.items.filter((it) => chosen.includes(targetOf(it))) };
+    encodeList(sub, st).then((code) => {
+      if (!live) return;
+      const u = practiceUrl(code);
+      setUrl(u);
+      QRCode.toString(u, { type: 'svg', margin: 1, errorCorrectionLevel: 'L' }).then((svg) => live && setQr(svg));
+    });
+    return () => { live = false; };
+  }, [list, who, st, chosen.join('')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toggle = (k) => setSt({ ...st, [k]: !st[k] });
+  return (
+    <details className="personal">
+      <summary>給個別學生的連結（只練部分的字、不同設定）</summary>
+      <div className="personal-body">
+        <label className="field field-inline">給誰<input value={who} maxLength={12} placeholder="例如 代號3" onChange={(e) => setWho(e.target.value)} /></label>
+        <div className="pick-chars">
+          {all.map((c) => (
+            <button key={c} type="button" className="kai" aria-pressed={pick.includes(c)} onClick={() => setPick(pick.includes(c) ? pick.filter((x) => x !== c) : [...pick, c])}>{c}</button>
+          ))}
+        </div>
+        <div className="row left">
+          <button type="button" className="small" aria-pressed={Boolean(st.lite)} onClick={() => toggle('lite')}>精簡模式</button>
+          <button type="button" className="small" aria-pressed={Boolean(st.narrate)} onClick={() => toggle('narrate')}>筆畫報讀</button>
+          <button type="button" className="small" aria-pressed={st.zhuyin !== false} onClick={() => setSt({ ...st, zhuyin: st.zhuyin === false })}>注音</button>
+          <button type="button" className="small" aria-pressed={st.order === 'rotate'} onClick={() => setSt({ ...st, order: st.order === 'rotate' ? 'each' : 'rotate' })}>輪流寫</button>
+          <button type="button" className="small" aria-pressed={st.relearn !== false} onClick={() => setSt({ ...st, relearn: st.relearn === false })}>錯 2 遍重練</button>
+          <button type="button" className="small" aria-pressed={Boolean(st.quiz)} onClick={() => toggle('quiz')}>隨堂測驗</button>
+        </div>
+        {url ? (
+          <div className="share">
+            {qr && <div className="qr qr-small" dangerouslySetInnerHTML={{ __html: qr }} />}
+            <div className="share-side">
+              <input readOnly value={url} onFocus={(e) => e.target.select()} aria-label="個別學生連結" />
+              <div className="row left"><button type="button" className="primary" onClick={() => navigator.clipboard?.writeText(url)}>複製連結</button></div>
+              <p className="hint">這份連結的進度和全班連結分開記。</p>
+            </div>
+          </div>
+        ) : <p className="hint">至少選一個字。</p>}
+      </div>
+    </details>
+  );
+}
+
 function SharePanel({ list }) {
   const [settings] = useState(() => loadSettings(DEFAULT_SETTINGS));
   const [url, setUrl] = useState('');
@@ -208,7 +263,7 @@ function SharePanel({ list }) {
       <div className="share-side">
         <p className="hint">學生掃 QR code 或打開連結，輸入代號就能開始練習，不用登入。練習頁內容和老師設定都在連結裡，改了內容或設定要重新分享。</p>
         <p className="settings-line">
-          寫法：{settings.order === 'rotate' ? '輪流寫' : '連寫 4 遍'}｜錯 2 遍重練：{settings.relearn === false ? '關' : '開'}｜筆順速度：{(SPEEDS[settings.speed] ?? SPEEDS.normal).label}｜注音：{settings.zhuyin === false ? '關' : '開'}｜筆畫報讀：{settings.narrate ? '開' : '關'}｜隨堂測驗：{settings.quiz ? TEST_MODES.find(([m]) => m === settings.quizMode)?.[1] : '不做'}{settings.pin ? '｜有老師密碼' : ''}
+          寫法：{settings.order === 'rotate' ? '輪流寫' : '連寫 4 遍'}｜錯 2 遍重練：{settings.relearn === false ? '關' : '開'}｜{settings.lite ? '精簡模式｜' : ''}筆順速度：{(SPEEDS[settings.speed] ?? SPEEDS.normal).label}｜注音：{settings.zhuyin === false ? '關' : '開'}｜筆畫報讀：{settings.narrate ? '開' : '關'}｜隨堂測驗：{settings.quiz ? TEST_MODES.find(([m]) => m === settings.quizMode)?.[1] : '不做'}{settings.pin ? '｜有老師密碼' : ''}
           （到首頁「老師專區」修改）
         </p>
         <input readOnly value={url} onFocus={(e) => e.target.select()} aria-label="練習連結" />
@@ -217,6 +272,7 @@ function SharePanel({ list }) {
           <a className="button-link" href={url} target="_blank" rel="noopener noreferrer">新分頁開啟</a>
         </div>
       </div>
+      <PersonalLink list={list} base={settings} />
     </div>
   );
 }

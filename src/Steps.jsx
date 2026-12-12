@@ -60,8 +60,9 @@ export function LearnStep({ entry, engine, picker, onNext }) {
 }
 
 // ② 拆：看筆順 →（有部件資料時）拆部件 → 組部件 → 練習寫（完成 1 次跟著筆順寫）
-export function PartsStep({ char, stroke, partList, info, narrate, speed, note, onDone }) {
-  const SUBS = [['watch', '看筆順'], ...(partList ? [['paint', '拆部件'], ['assemble', '組部件']] : []), ['practice', '練習寫']];
+// lite：精簡模式，跳過拆部件、組部件（部件與口訣改在看筆順時顯示）
+export function PartsStep({ char, stroke, partList, info, narrate, speed, note, lite = false, onDone }) {
+  const SUBS = [['watch', '看筆順'], ...(partList && !lite ? [['paint', '拆部件'], ['assemble', '組部件']] : []), ['practice', '練習寫']];
   const [sub, setSub] = useState(0);
   const [maxSub, setMaxSub] = useState(0);
   const [subDone, setSubDone] = useState({});
@@ -90,8 +91,9 @@ export function PartsStep({ char, stroke, partList, info, narrate, speed, note, 
       {data && subKey === 'paint' && <PartsPaint data={data} partList={partList} onDone={mark('paint')} />}
       {data && subKey === 'assemble' && <PartsAssemble data={data} partList={partList} onDone={mark('assemble')} />}
       {partList && (subKey === 'paint' || subKey === 'assemble') && <p className="parts-line">{partList.map((p) => p.label).join('　＋　')}</p>}
-      {(subKey === 'paint' || subKey === 'assemble') && <Mnemonic info={info} />}
-      {(subKey === 'paint' || (subKey === 'watch' && !partList)) && <Tips info={info} />}
+      {lite && partList && subKey === 'watch' && <p className="parts-line">{partList.map((p) => p.label).join('　＋　')}</p>}
+      {(subKey === 'paint' || subKey === 'assemble' || (lite && subKey === 'watch')) && <Mnemonic info={info} />}
+      {(subKey === 'paint' || (subKey === 'watch' && (!partList || lite))) && <Tips info={info} />}
       {subKey === 'paint' && <p className="hint">眼看部件、手寫部件、口唸口訣。</p>}
       <button
         type="button"
@@ -248,11 +250,11 @@ export function CheckStep({ char, attempts, partList, info, relearnAllowed, roun
       )}
       {!judgedAll && <p className="hint">每一遍都要按「一樣」或「不一樣」，才能進入下一步。</p>}
       {judgedAll && !relearn && <p className="hint">一筆一筆對照範字。寫錯沒關係，訂正就好。</p>}
-      {relearn && <p className="relearn-note">有 {wrong} 遍不一樣，回到「拆」把這個字再練一輪（第 {round + 1} 輪）。</p>}
+      {relearn && <p className="relearn-note">這個字很重要！有 {wrong} 遍和範字不一樣，我們回到「拆」再練一次，會更熟（第 {round + 1} 輪）。</p>}
       <div className="row">
         {needsCorrection && !correction && !relearn && <button type="button" className="big" onClick={() => setCorrecting(true)}>訂正</button>}
         {relearn ? (
-          <button type="button" className="primary big" onClick={() => onDone({ selfJudge, correction, relearn: true })}>回到「拆」再練一輪</button>
+          <button type="button" className="primary big" onClick={() => onDone({ selfJudge, correction, relearn: true })}>好，再練一次</button>
         ) : (
           <button type="button" className="primary big" disabled={!judgedAll} onClick={() => onDone({ selfJudge, correction, relearn: false })}>完成，下一個字</button>
         )}

@@ -7,6 +7,7 @@ import { DEFAULT_SETTINGS, SPEEDS, ORDERS, MAX_ROUNDS, DELAYS, TEST_MODES, EXPOR
 import { loadRecords, getUnexported, getExportedAt, markExported, CHANGED_EVENT } from './records.js';
 import { loadLists, loadSeen, loadSettings, saveSettings, loadSeat, patchList, today } from './store.js';
 import Summary from './Summary.jsx';
+import { Scanner } from './TurnIn.jsx';
 import { encodeList, testUrl } from './share.js';
 import { makeZip } from './zip.js';
 import { speak } from './speech.js';
@@ -42,6 +43,10 @@ function Settings() {
         </div>
         <span className="hint">輪流寫：全部的字先讀、拆、看，再每個字輪流寫 1 遍、共寫 4 輪，最後逐字核對。每一遍之間隔比較久，更需要從記憶裡把字想出來。</span>
       </div>
+      <label className="check">
+        <input type="checkbox" checked={Boolean(s.lite)} onChange={(e) => change({ lite: e.target.checked })} />
+        精簡模式：「拆」跳過拆部件、組部件，只看筆順（同時顯示部件與口訣）和練習寫（適合一般學生、時間較少時）
+      </label>
       <label className="check">
         <input type="checkbox" checked={s.relearn !== false} onChange={(e) => change({ relearn: e.target.checked })} />
         4 遍裡有 2 遍以上「不一樣」，回到「拆」再練一輪（每個字最多練 {MAX_ROUNDS} 輪）
@@ -224,6 +229,11 @@ export default function Teacher({ onStartTest, offline = false }) {
         <p role="status" className="reminder">已有 {unexported} 筆紀錄尚未匯出，建議展開「匯出紀錄」備份。</p>
       )}
       {!offline && <Reminders onOpen={open} version={version} />}
+      {!offline && (
+        <div className="row left">
+          <button type="button" onClick={() => { window.location.hash = '#/lib'; }}>部件口訣庫：審核部件、口訣、易錯提醒</button>
+        </div>
+      )}
       {!offline && <Fold title="老師設定（寫法、注音、筆順、隨堂測驗、密碼）"><Settings /></Fold>}
       {!offline && (
         <Fold key={`t${version}`} title="保留／追蹤測驗：全班測驗連結、紙本測驗單" open={Boolean(preset)}>
@@ -232,7 +242,8 @@ export default function Teacher({ onStartTest, offline = false }) {
       )}
       <Fold title="保留／追蹤測驗：在這台裝置開始"><TestSetup lessons={[...seen, ...mine]} onStart={onStartTest} /></Fold>
       <Fold title="批改測驗"><Grade /></Fold>
-      <Fold title="成績總表（每位學生、每個字）"><Summary /></Fold>
+      {!offline && <Fold title="掃描交件 QR code"><Scanner onCollected={() => setVersion((v) => v + 1)} /></Fold>}
+      <Fold title="成績總表（每位學生、每個字）"><Summary refresh={version} /></Fold>
       <Fold title="匯出紀錄"><ExportBox /></Fold>
       <Fold title="匯入合併多台裝置"><Merge /></Fold>
     </div>

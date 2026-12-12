@@ -21,6 +21,19 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # 預錄報讀語音（曉臻）：產生過的檔案存在快取，下次只補新的；失敗也不影響網站發布
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: .audio-cache
+          key: audio-${{ github.run_id }}
+          restore-keys: audio-
+      - run: pip install edge-tts
+        continue-on-error: true
+      - run: python tools/build_audio.py --out dist/audio --cache .audio-cache --max-minutes 25
+        continue-on-error: true
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
