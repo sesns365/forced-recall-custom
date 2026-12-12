@@ -2,6 +2,19 @@
 
 export const ATTEMPTS = 4;
 export const OBSERVE_SECONDS = 5;
+// 每累積這麼多筆未匯出的紀錄，就提醒老師匯出備份。
+export const EXPORT_REMIND_EVERY = 5;
+export const CSV_HEADER = 'type,at,code,lesson,char,word,detail1,detail2,detail3,detail4';
+export const DELAYS = [
+  ['immediate', '立即'],
+  ['week1', '一週後'],
+  ['week2', '兩週後'],
+];
+export const TEST_MODES = [
+  ['teacher', '老師唸題（全班一起）'],
+  ['listen', '平板唸題（個別施測）'],
+  ['zhuyin', '看注音寫字'],
+];
 
 // 目標字：語詞中第 targetIdx 個字。
 export function targetOf(entry) {
@@ -86,6 +99,119 @@ export function speakableMnemonic(text) {
   return text.replace(/[＋+]/g, '加');
 }
 
+
+// 保留測驗的計分（依評量紀錄表）：○ 正確、△ 部分正確、× 錯誤、空白。只有 ○ 計 1 分。
+export const RESULTS = [
+  ['correct', '○ 正確'],
+  ['partial', '△ 部分正確'],
+  ['wrong', '× 錯誤'],
+  ['blank', '空白'],
+];
+
+// 實際間隔天數：這台裝置最近一次練這個字（在測驗之前）到測驗時，相隔幾天。
+export function intervalDays(sessions, char, at) {
+  const t = Date.parse(at);
+  const times = sessions.filter((s) => s.char === char && Date.parse(s.at) <= t).map((s) => Date.parse(s.at));
+  if (!times.length) return null;
+  return Math.floor((t - Math.max(...times)) / 86400000);
+}
+
+function csvCell(value) {
+  const text = value === null || value === undefined ? '' : String(value);
+  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+// 把 data:image/png;base64 字串轉成位元組。
+export function dataUrlBytes(dataUrl) {
+  const binary = atob(dataUrl.split(',')[1]);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+// 匯出內容：records.csv 加上每一遍的字跡 PNG（檔名含代號、字、第幾遍）。
+export function exportFiles(records) {
+  const encoder = new TextEncoder();
+  const files = [{ name: 'records.csv', data: encoder.encode(toCsv(records)) }];
+  const seatOf = (seat) => `代號${seat || '未填'}`;
+  records.sessions.forEach((s, si) => {
+    s.attempts.forEach((a, i) => {
+      if (a.png) {
+        files.push({
+          name: `強制回憶/${seatOf(s.seat)}_${s.char}_${si + 1}_第${i + 1}遍.png`,
+          data: dataUrlBytes(a.png),
+        });
+      }
+    });
+    if (s.correction) {
+      files.push({ name: `強制回憶/${seatOf(s.seat)}_${s.char}_${si + 1}_訂正.png`, data: dataUrlBytes(s.correction) });
+    }
+  });
+  records.retention.forEach((r, ri) => {
+    if (r.png) {
+      files.push({
+        name: `保留測驗/${seatOf(r.seat)}_${r.char}_${r.delay}_${ri + 1}.png`,
+        data: dataUrlBytes(r.png),
+      });
+    }
+  });
+  return files;
+}
+
+// 合併多台裝置的匯出（每個輸入是一份 exportFiles 的結果）。
+// 文字紀錄依整行去除重複（同一台裝置重複匯出時不會重複計算）；
+// 字跡依檔名去除重複，並改放到「代號/強制回憶或保留測驗/」資料夾。
+export function mergeExports(exportLists) {
+  const decoder = new TextDecoder('utf-8');
+  const seenRows = new Set();
+  const rows = [];
+  const seenImages = new Set();
+  const images = [];
+  for (const files of exportLists) {
+    for (const file of files) {
+      if (file.name === 'records.csv') {
+        const text = decoder.decode(file.data).replace(/^﻿/, '');
+        for (const line of text.split('\n')) {
+          if (!line || line === CSV_HEADER) continue;
+          if (!seenRows.has(line)) {
+            seenRows.add(line);
+            rows.push(line);
+          }
+        }
+        continue;
+      }
+      const match = /^(強制回憶|保留測驗)\/(代號[^_]*)_(.+)$/.exec(file.name);
+      if (!match || seenImages.has(file.name)) continue;
+      seenImages.add(file.name);
+      images.push({ name: `${match[2]}/${match[1]}/${match[2]}_${match[3]}`, data: file.data });
+      // 資料夾名稱為「代號5」這種形式，方便老師直接辨識。
+    }
+  }
+  const seats = [...new Set(rows.map((line) => line.split(',')[2] || '未填'))];
+  const encoder = new TextEncoder();
+  const csv = '﻿' + [CSV_HEADER, ...rows].join('\n');
+  return {
+    files: [{ name: '總表.csv', data: encoder.encode(csv) }, ...images],
+    rowCount: rows.length,
+    imageCount: images.length,
+    seats,
+  };
+}
+
+// 匯出 CSV：文字紀錄；字跡影像另外放在 exportFiles 的檔案中。
+export function toCsv(records) {
+  const rows = [CSV_HEADER.split(',')];
+  for (const s of records.sessions) {
+    s.attempts.forEach((a, i) => {
+      rows.push(['recall', s.at, s.seat, s.lesson, s.char, s.word, `attempt${i + 1}`, a.blank ? 'blank' : 'written', a.self ?? '', a.peeks ?? 0]);
+    });
+    if (s.correction) rows.push(['correction', s.at, s.seat, s.lesson, s.char, s.word, 'written', '', '', '']);
+  }
+  for (const r of records.retention) {
+    rows.push(['retention', r.at, r.seat, r.lesson, r.char, r.word, r.delay, r.mode, r.result, r.intervalDays ?? '']);
+  }
+  return '﻿' + rows.map((row) => row.map(csvCell).join(',')).join('\n');
+}
 
 // ===== 老師建立練習單 =====
 
@@ -198,12 +324,30 @@ export function partsProblem(partList, strokeCount) {
 }
 
 // ===== 分享碼：練習單 ⇄ 精簡陣列（再由瀏覽器壓縮成網址） =====
-// 格式：{ v:1, t: 標題, e: [[語詞, 注音, 目標字位置, 挖空句, 部件?, 口訣?]] }
+// 格式：{ v:1, t: 標題, e: [[語詞, 注音, 目標字位置, 挖空句, 部件?, 口訣?]], s: 練習設定 }
+// 練習設定 s：{ n: 筆畫報讀 1/0, q: 隨堂測驗方式（'' 表示不測）, k: 老師密碼 }
 // 部件只有老師改過才放進去：[[名稱, 筆畫...], ...]；null 代表不拆
-export function packList(list) {
+export const DEFAULT_SETTINGS = { narrate: false, quiz: true, quizMode: 'teacher', pin: '' };
+
+export function packSettings(st = DEFAULT_SETTINGS) {
+  const out = {};
+  if (st.narrate) out.n = 1;
+  out.q = st.quiz ? st.quizMode || 'teacher' : '';
+  if (st.pin) out.k = String(st.pin);
+  return out;
+}
+
+export function unpackSettings(s) {
+  if (!s || typeof s !== 'object') return { ...DEFAULT_SETTINGS };
+  const mode = TEST_MODES.some(([m]) => m === s.q) ? s.q : '';
+  return { narrate: s.n === 1, quiz: Boolean(mode), quizMode: mode || 'teacher', pin: typeof s.k === 'string' ? s.k : '' };
+}
+
+export function packList(list, settings) {
   return {
     v: 1,
     t: list.title || '',
+    ...(settings ? { s: packSettings(settings) } : {}),
     e: list.items.map((it) => {
       const row = [it.word, it.pinyin, it.targetIdx, it.sentence || ''];
       if (it.parts !== undefined) row.push(it.parts && it.parts.map((p) => [p.label, ...p.strokes]), it.mnemonic || '');
@@ -216,6 +360,7 @@ export function unpackList(data) {
   if (!data || data.v !== 1 || !Array.isArray(data.e)) throw new Error('連結格式不正確');
   return {
     title: String(data.t || ''),
+    settings: unpackSettings(data.s),
     items: data.e.map((row) => {
       const [word, pinyin, targetIdx, sentence, parts, mnemonic] = row;
       if (typeof word !== 'string' || !Number.isInteger(targetIdx) || !Array.from(word)[targetIdx]) throw new Error('連結內容不完整');

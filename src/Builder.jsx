@@ -4,9 +4,9 @@ import PartsEditor from './PartsEditor.jsx';
 import { WordZhuyin } from './Zhuyin.jsx';
 import { loadCurriculum, loadParts, loadStrokes, hasStrokes } from './data.js';
 import {
-  targetOf, extractChars, indexCurriculum, suggestPinyin, defaultEntry, blankFromPlain, plainFromBlank, autoMnemonic,
+  DEFAULT_SETTINGS, TEST_MODES, targetOf, extractChars, indexCurriculum, suggestPinyin, defaultEntry, blankFromPlain, plainFromBlank, autoMnemonic,
 } from './logic.js';
-import { saveList } from './store.js';
+import { saveList, loadSettings } from './store.js';
 import { encodeList, practiceUrl } from './share.js';
 
 const PUBLISHERS = ['南一', '康軒', '翰林'];
@@ -163,19 +163,20 @@ function ItemCard({ item, index, total, curriculumIndex, autoParts, onChange, on
 }
 
 function SharePanel({ list }) {
+  const [settings] = useState(() => loadSettings(DEFAULT_SETTINGS));
   const [url, setUrl] = useState('');
   const [qr, setQr] = useState('');
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     let live = true;
-    encodeList(list).then((code) => {
+    encodeList(list, settings).then((code) => {
       if (!live) return;
       const u = practiceUrl(code);
       setUrl(u);
       QRCode.toString(u, { type: 'svg', margin: 1, errorCorrectionLevel: 'L' }).then((svg) => live && setQr(svg)).catch(() => setQr(''));
     });
     return () => { live = false; };
-  }, [list]);
+  }, [list, settings]);
   function copy() {
     navigator.clipboard?.writeText(url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); });
   }
@@ -184,7 +185,11 @@ function SharePanel({ list }) {
       {/* QR code 由 qrcode 套件產生的 SVG */}
       {qr && <div className="qr" dangerouslySetInnerHTML={{ __html: qr }} />}
       <div className="share-side">
-        <p className="hint">學生掃 QR code 或打開連結就能開始練習，不用登入。練習單內容都在連結裡，老師改了內容要重新分享。</p>
+        <p className="hint">學生掃 QR code 或打開連結，輸入代號就能開始練習，不用登入。練習單內容和老師設定都在連結裡，改了內容或設定要重新分享。</p>
+        <p className="settings-line">
+          筆畫報讀：{settings.narrate ? '開' : '關'}｜隨堂測驗：{settings.quiz ? TEST_MODES.find(([m]) => m === settings.quizMode)?.[1] : '不做'}{settings.pin ? '｜有老師密碼' : ''}
+          （到首頁「老師專區」修改）
+        </p>
         <input readOnly value={url} onFocus={(e) => e.target.select()} aria-label="練習連結" />
         <div className="row left">
           <button type="button" className="primary" onClick={copy}>{copied ? '已複製' : '複製連結'}</button>

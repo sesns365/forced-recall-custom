@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   targetOf, zhuyinOf, sentenceText, checkCoverage, checkPaint, extractChars, indexCurriculum, suggestPinyin,
-  defaultEntry, blankFromPlain, plainFromBlank, autoMnemonic, partsProblem, packList, unpackList, toLesson,
+  defaultEntry, blankFromPlain, toCsv, mergeExports, CSV_HEADER, plainFromBlank, autoMnemonic, partsProblem, packList, unpackList, toLesson,
 } from './logic.js';
 
 const books = [{
@@ -70,11 +70,25 @@ test('分享碼：打包再解開內容不變；老師改的部件覆蓋自動�
     ],
   };
   const back = unpackList(JSON.parse(JSON.stringify(packList(list))));
+  assert.deepEqual(back.settings, { narrate: false, quiz: true, quizMode: 'teacher', pin: '' });
+  delete back.settings;
   assert.deepEqual(back, list);
+  const withSettings = unpackList(JSON.parse(JSON.stringify(packList(list, { narrate: true, quiz: true, quizMode: 'zhuyin', pin: '1234' }))));
+  assert.deepEqual(withSettings.settings, { narrate: true, quiz: true, quizMode: 'zhuyin', pin: '1234' });
   const auto = { 究: { parts: [{ label: 'x', strokes: [0] }], mnemonic: 'x' }, 山: { parts: [{ label: '凵', strokes: [1, 2] }] } };
   const { lesson, parts } = toLesson(back, auto);
   assert.equal(lesson.entries.length, 3);
   assert.equal(parts['究'].mnemonic, '穴＋九是究');
   assert.deepEqual(parts['山'].parts, []);
   assert.throws(() => unpackList({ v: 2 }));
+});
+
+test('匯出 CSV 與合併：同一筆紀錄不重複', () => {
+  const records = { sessions: [{ at: 't', seat: '5', lesson: 'L', char: '投', word: '投手', attempts: [{ blank: false, self: 'same', peeks: 0 }] }], retention: [] };
+  const csv = toCsv(records);
+  assert.match(csv, /recall,t,5,L,投,投手,attempt1,written,same,0/);
+  const file = [{ name: 'records.csv', data: new TextEncoder().encode(csv) }];
+  const merged = mergeExports([file, file]);
+  assert.equal(merged.rowCount, 1);
+  assert.ok(CSV_HEADER.startsWith('type'));
 });

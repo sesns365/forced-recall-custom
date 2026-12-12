@@ -7,7 +7,7 @@ const PEEK_SECONDS = 3;
 
 // 練習寫：完成 1 次「跟著筆順寫」（寫對一筆才出現標準筆畫，同自由練字板）才算完成。
 // 「直接寫」可以多練，不計次數。
-export default function PracticeWrite({ data, char, onDone }) {
+export default function PracticeWrite({ data, char, onDone, narrate = false }) {
   const [mode, setMode] = useState('guided');
   const [guidedDone, setGuidedDone] = useState(false);
   const [freeCount, setFreeCount] = useState(0);
@@ -53,7 +53,7 @@ export default function PracticeWrite({ data, char, onDone }) {
         ) : mode === 'free' ? (
           <Pad padRef={padRef} />
         ) : (
-          <StrokeWriter key={`g${round}`} data={data} mode="guided" onDone={finishGuided} />
+          <StrokeWriter key={`g${round}`} data={data} mode="guided" onDone={finishGuided} narrate={narrate} char={char} />
         )}
       </div>
       <div className="row" role="radiogroup" aria-label="寫法">

@@ -1,18 +1,29 @@
 import { useEffect, useState } from 'react';
 import ForcedRecall from './ForcedRecall.jsx';
 import Builder from './Builder.jsx';
+import Teacher from './Teacher.jsx';
+import { TestRunner } from './Test.jsx';
 import { loadParts } from './data.js';
-import { targetOf, toLesson, hashText } from './logic.js';
-import { loadLists, getList, deleteList } from './store.js';
+import { DEFAULT_SETTINGS, DELAYS, TEST_MODES, targetOf, toLesson, hashText } from './logic.js';
+import { loadLists, getList, deleteList, loadSettings, loadSeat, saveSeat, rememberLesson } from './store.js';
+import { getActiveTest, setActiveTest } from './records.js';
 import { encodeList, decodeList } from './share.js';
 
 const BASE = import.meta.env.BASE_URL;
+const GATE_KEY = 'recall-custom:gate'; // 學生裝置記住連結裡的老師密碼
+const GATE_OK = 'recall-custom:gateOk'; // 這次開啟已輸入過密碼
 
-// 網址：#/（老師首頁）、#/edit/<id>（編輯練習單）、#/p/<分享碼>（學生練習）
+// 網址：#/（老師首頁）、#/edit/<id>（編輯練習單）、#/t（老師專區）
+// 學生：#/p/<分享碼>（練習）、#/x/<分享碼>/<類型>/<方式>（保留／追蹤測驗）
 function parseRoute() {
-  const [page, arg, extra] = window.location.hash.replace(/^#\/?/, '').split('/');
+  const [page, arg, a2, a3] = window.location.hash.replace(/^#\/?/, '').split('/');
   if (page === 'edit') return { page: 'edit', id: arg || 'new' };
-  if (page === 'p' && arg) return { page: 'practice', code: arg, fromTeacher: extra === 't' };
+  if (page === 't') return { page: 'teacher' };
+  if (page === 'fin') return { page: 'fin' };
+  if (page === 'p' && arg) return { page: 'practice', code: arg, fromTeacher: a2 === 't' };
+  if (page === 'x' && arg) {
+    return { page: 'test', code: arg, delay: DELAYS.some(([d]) => d === a2) ? a2 : 'week1', mode: TEST_MODES.some(([m]) => m === a3) ? a3 : 'teacher' };
+  }
   return { page: 'home' };
 }
 
@@ -28,6 +39,7 @@ function useRoute() {
 
 const goto = (hash) => { window.location.hash = hash; };
 const newList = () => ({ id: crypto.randomUUID?.() ?? String(Date.now()), title: '', items: [] });
+const teacherSettings = () => loadSettings(DEFAULT_SETTINGS);
 
 // 全螢幕按鈕：瀏覽器不支援（例如 iPhone）就不顯示。
 function FullscreenButton() {
@@ -46,7 +58,42 @@ function FullscreenButton() {
 }
 
 async function practiceOnThisDevice(list) {
-  goto(`#/p/${await encodeList(list)}/t`);
+  goto(`#/p/${await encodeList(list, teacherSettings())}/t`);
+}
+
+// 進老師專區：學生裝置有密碼時要先輸入
+function enterTeacher() {
+  const pin = localStorage.getItem(GATE_KEY) || teacherSettings().pin;
+  if (pin && sessionStorage.getItem(GATE_OK) !== '1') {
+    const typed = window.prompt('請輸入老師密碼');
+    if (typed === null) return;
+    if (typed !== pin) { window.alert('密碼不正確'); return; }
+    sessionStorage.setItem(GATE_OK, '1');
+  }
+  goto('#/t');
+}
+
+function SeatInput({ seat, onChange }) {
+  return (
+    <label className="seat">
+      代號
+      <input value={seat} onChange={(e) => onChange(e.target.value)} placeholder="例如 7" />
+    </label>
+  );
+}
+
+// 代號會用在檔名與資料夾名稱，所以去掉斜線、反斜線、底線與空白。
+const cleanSeat = (v) => v.replace(/[\\/_\s]/g, '').slice(0, 12);
+
+function AskSeat({ label, onDone }) {
+  const [draft, setDraft] = useState('');
+  return (
+    <section className="panel stage">
+      <h2>請先輸入你的代號</h2>
+      <input className="code-big" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="例如 7" />
+      <button type="button" className="primary big" disabled={!cleanSeat(draft)} onClick={() => onDone(cleanSeat(draft))}>{label}</button>
+    </section>
+  );
 }
 
 function Home() {
@@ -62,8 +109,11 @@ function Home() {
         <img className="home-stepcard" src={`${BASE}steps/step-card.jpg`} alt="寫字五大步驟：讀、拆、看、蓋、對" />
         <div>
           <p>老師選課本生字或自己輸入字，就能做成強制回憶寫字練習：讀 → 拆 → 看 → 蓋（遮住寫 4 遍）→ 對。</p>
-          <p className="hint">依陳淑麗、陳思涵、曾世杰（2023）強制回憶寫字教學法設計。不需登入，練習單與進度只存在各自的裝置。</p>
-          <button type="button" className="primary big" onClick={() => goto('#/edit/new')}>＋ 建立練習單</button>
+          <p className="hint">依陳淑麗、陳思涵、曾世杰（2023）強制回憶寫字教學法設計。不需登入，練習單與紀錄只存在各自的裝置。</p>
+          <div className="row left">
+            <button type="button" className="primary big" onClick={() => goto('#/edit/new')}>＋ 建立練習單</button>
+            <button type="button" className="big" onClick={enterTeacher}>老師專區</button>
+          </div>
         </div>
       </section>
       {lists.length > 0 && (
@@ -98,7 +148,8 @@ function Home() {
   );
 }
 
-function PracticePage({ code, fromTeacher }) {
+// 學生練習：連結裡有練習單與老師設定（筆畫報讀、隨堂測驗、密碼）
+function PracticePage({ code, fromTeacher, seat, onSeat, onStartTest }) {
   const [state, setState] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -106,12 +157,19 @@ function PracticePage({ code, fromTeacher }) {
     Promise.all([decodeList(code), loadParts()])
       .then(([list, auto]) => {
         if (!live) return;
-        setState({ list, ...toLesson(list, auto) });
+        const built = toLesson(list, auto);
+        setState({ list, ...built });
         document.title = `${list.title || '強制回憶寫字'}｜練習`;
+        if (!fromTeacher) {
+          rememberLesson(hashText(code), built.lesson.label, built.lesson.entries);
+          if (list.settings.pin) localStorage.setItem(GATE_KEY, list.settings.pin);
+        }
       })
       .catch(() => live && setError('這個練習連結無法開啟，請向老師再要一次連結。'));
     return () => { live = false; };
-  }, [code]);
+  }, [code, fromTeacher]);
+
+  const st = state?.list.settings;
   return (
     <main>
       <header>
@@ -119,33 +177,129 @@ function PracticePage({ code, fromTeacher }) {
           {fromTeacher && <button type="button" className="back" onClick={() => window.history.back()}>返回</button>}
           <h1>{state?.list.title || '強制回憶寫字'}</h1>
         </div>
-        <div className="head-tools"><FullscreenButton /></div>
+        <div className="head-tools">
+          {seat && <SeatInput seat={seat} onChange={(v) => onSeat(cleanSeat(v))} />}
+          <FullscreenButton />
+          <button type="button" className="teacher-link" onClick={enterTeacher}>老師</button>
+        </div>
       </header>
       {error && <p className="warn" role="alert">{error}</p>}
       {!error && !state && <p role="status">正在載入練習…</p>}
-      {state && <ForcedRecall key={code} lesson={state.lesson} parts={state.parts} progressKey={hashText(code)} />}
+      {state && !seat && <AskSeat label="開始練習" onDone={onSeat} />}
+      {state && seat && (
+        <ForcedRecall
+          key={`${code}:${seat}`}
+          lesson={state.lesson}
+          parts={state.parts}
+          seat={seat}
+          narrate={st.narrate}
+          progressKey={`${hashText(code)}:${seat}`}
+          onFinished={st.quiz ? () => onStartTest({ lesson: { label: state.lesson.label, entries: state.lesson.entries }, mode: st.quizMode, delay: 'immediate', entryIndex: 0, startedAt: new Date().toISOString() }) : null}
+        />
+      )}
+    </main>
+  );
+}
+
+// 保留／追蹤測驗連結：輸入代號後開始（畫面鎖定）
+function TestLinkPage({ code, delay, mode, seat, onSeat, onStartTest }) {
+  const [list, setList] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    decodeList(code).then((l) => {
+      setList(l);
+      if (l.settings.pin) localStorage.setItem(GATE_KEY, l.settings.pin);
+    }).catch(() => setError('這個測驗連結無法開啟，請向老師再要一次連結。'));
+  }, [code]);
+  const start = (s) => {
+    onSeat(s);
+    const { lesson } = toLesson(list, {});
+    onStartTest({ lesson: { label: lesson.label, entries: lesson.entries }, mode, delay, entryIndex: 0, startedAt: new Date().toISOString() });
+  };
+  return (
+    <main>
+      <header><h1>{(DELAYS.find(([d]) => d === delay) ?? [])[1] ?? ''}測驗</h1></header>
+      {error && <p className="warn" role="alert">{error}</p>}
+      {list && (
+        seat ? (
+          <section className="panel stage">
+            <h2>代號 {seat}</h2>
+            <p className="hint">開始後不能回去看字。{mode === 'teacher' ? '請聽老師唸題目。' : ''}</p>
+            <div className="row">
+              <button type="button" className="primary big" onClick={() => start(seat)}>開始測驗</button>
+              <button type="button" onClick={() => onSeat('')}>換代號</button>
+            </div>
+          </section>
+        ) : <AskSeat label="開始測驗" onDone={start} />
+      )}
     </main>
   );
 }
 
 export default function App() {
   const route = useRoute();
-  if (route.page === 'practice') return <PracticePage key={route.code} code={route.code} fromTeacher={route.fromTeacher} />;
+  const [seat, setSeat] = useState(loadSeat);
+  const [activeTest, setActive] = useState(getActiveTest);
+
+  const changeSeat = (v) => { setSeat(v); saveSeat(v); };
+  function startTest(test) { setActiveTest(test); setActive(test); }
+  function endTest() {
+    setActiveTest(null);
+    setActive(null);
+    if (route.page === 'test') goto('#/fin');
+  }
+
+  // 測驗進行中：整個畫面只剩作答，沒有切換頁面、匯出或任何範字。
+  if (activeTest) {
+    return (
+      <main>
+        <header>
+          <h1>測驗</h1>
+          <div className="head-tools"><span className="seat">代號 {seat || '未填'}</span><FullscreenButton /></div>
+        </header>
+        <TestRunner seat={seat} test={activeTest} onExit={endTest} />
+      </main>
+    );
+  }
+
+  if (route.page === 'practice') {
+    return <PracticePage key={route.code} code={route.code} fromTeacher={route.fromTeacher} seat={seat} onSeat={changeSeat} onStartTest={startTest} />;
+  }
+  if (route.page === 'fin') {
+    return (
+      <main>
+        <section className="panel stage">
+          <h2>測驗完成！</h2>
+          <p className="hint">請交給老師。</p>
+        </section>
+      </main>
+    );
+  }
+  if (route.page === 'test') {
+    return <TestLinkPage key={route.code} {...route} seat={seat} onSeat={changeSeat} onStartTest={startTest} />;
+  }
 
   const editing = route.page === 'edit';
+  const teacher = route.page === 'teacher';
   const initial = editing ? (getList(route.id) ?? newList()) : null;
+  const title = editing ? (route.id === 'new' ? '建立練習單' : '編輯練習單') : teacher ? '老師專區' : '強制回憶寫字・自選生字';
   return (
     <main className="teacher">
       <header>
         <div className="head-left">
-          {editing && <button type="button" className="back" onClick={() => goto('#/')}>首頁</button>}
+          {(editing || teacher) && <button type="button" className="back" onClick={() => goto('#/')}>首頁</button>}
           <img src={`${BASE}icon.svg`} alt="" width="30" height="30" />
-          <h1>{editing ? (route.id === 'new' ? '建立練習單' : '編輯練習單') : '強制回憶寫字・自選生字'}</h1>
+          <h1>{title}</h1>
         </div>
-        <img className="se365-logo" src={`${BASE}se365-logo.png`} alt="特工365" width="44" height="44" />
+        <div className="head-tools">
+          {teacher && <SeatInput seat={seat} onChange={(v) => changeSeat(cleanSeat(v))} />}
+          <img className="se365-logo" src={`${BASE}se365-logo.png`} alt="特工365" width="44" height="44" />
+        </div>
       </header>
       <div className="panel">
-        {editing ? <Builder key={initial.id} initial={initial} onPractice={practiceOnThisDevice} /> : <Home />}
+        {editing && <Builder key={initial.id} initial={initial} onPractice={practiceOnThisDevice} />}
+        {teacher && <Teacher onStartTest={startTest} />}
+        {!editing && !teacher && <Home />}
       </div>
     </main>
   );

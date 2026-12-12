@@ -15,8 +15,8 @@ async function pipe(bytes, stream) {
   return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 }
 
-export async function encodeList(list) {
-  const json = new TextEncoder().encode(JSON.stringify(packList(list)));
+export async function encodeList(list, settings) {
+  const json = new TextEncoder().encode(JSON.stringify(packList(list, settings)));
   return toB64url(await pipe(json, new CompressionStream('deflate-raw')));
 }
 
@@ -25,4 +25,6 @@ export async function decodeList(code) {
   return unpackList(JSON.parse(new TextDecoder().decode(bytes)));
 }
 
-export const practiceUrl = (code) => `${window.location.href.split('#')[0]}#/p/${code}`;
+const base = () => window.location.href.split('#')[0];
+export const practiceUrl = (code) => `${base()}#/p/${code}`;
+export const testUrl = (code, delay, mode) => `${base()}#/x/${code}/${delay}/${mode}`;

@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import HanziWriter from 'hanzi-writer';
+import { speak, speakAsync, stopSpeaking } from './speech.js';
+import { strokeNamesFor, strokeSpeech, strokeLabel } from './strokeNames.js';
+
+const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
 // 看筆順（mode="watch"）與跟著筆順寫（mode="guided"：沒有範字輪廓，寫對一筆才出現標準筆畫，連錯兩次才提示）。
 // 筆順資料由呼叫端提供（data: { strokes, medians }），不連網。
-export default function StrokeWriter({ data, mode, onDone }) {
+// narrate：筆畫報讀（老師在後台開啟，預設關閉）。看筆順時一筆一筆播放並念「一，橫」；
+// 跟著寫時念出下一筆的名稱。
+export default function StrokeWriter({ data, mode, onDone, narrate = false, char = '' }) {
   const box = useRef(null);
   const writer = useRef(null);
   const [run, setRun] = useState(0);
@@ -34,24 +40,54 @@ export default function StrokeWriter({ data, mode, onDone }) {
     box.current.querySelector('svg')?.setAttribute('viewBox', `0 0 ${size} ${size}`);
     writer.current = w;
     let live = true;
-    if (mode === 'watch') {
+    const count = data.strokes.length;
+    if (mode === 'watch' && !narrate) {
       setStatus('看清楚起筆、方向和順序。');
       w.animateCharacter({ onComplete: () => { if (live) { setStatus('播放完成。'); onDone?.(); } } });
+    } else if (mode === 'watch') {
+      // 筆畫報讀：念完且畫完這一筆，才換下一筆
+      (async () => {
+        const names = await strokeNamesFor(char, count);
+        if (!live) return;
+        try { await w.hideCharacter({ duration: 0 }); } catch { /* 略過 */ }
+        for (let i = 0; i < count; i += 1) {
+          if (!live) return;
+          setStatus(strokeLabel(i + 1, names?.[i]));
+          const stroke = new Promise((resolve) => {
+            try { Promise.resolve(w.animateStroke(i, { onComplete: () => resolve() })).catch(() => resolve()); } catch { resolve(); }
+          });
+          await Promise.all([speakAsync(strokeSpeech(i + 1, names?.[i])), stroke]);
+          await wait(250);
+        }
+        if (live) { setStatus('播放完成。'); onDone?.(); }
+      })();
     } else {
+      let names = null;
+      const say = (i) => {
+        if (!narrate || !live || i >= count) return;
+        setStatus(strokeLabel(i + 1, names?.[i]));
+        speak(strokeSpeech(i + 1, names?.[i]));
+      };
       setStatus('從第一筆開始寫，寫對了筆畫才會出現。');
+      if (narrate) strokeNamesFor(char, count).then((n) => { names = n; say(0); });
       w.quiz({
         onMistake: (s) => live && setStatus(s.mistakesOnStroke >= 2 ? '看橘色提示，再寫一次。' : '再想想起筆和方向。'),
-        onCorrectStroke: (s) => live && setStatus(`第 ${s.strokeNum + 1} 筆正確！`),
+        onCorrectStroke: (s) => {
+          if (!live) return;
+          if (narrate && s.strokeNum + 1 < count) say(s.strokeNum + 1);
+          else setStatus(`第 ${s.strokeNum + 1} 筆正確！`);
+        },
         onComplete: () => { if (live) { setStatus('⭐ 寫完了！'); onDone?.(); } },
       });
     }
     return () => {
       live = false;
+      if (narrate) stopSpeaking();
       try { w.cancelQuiz(); } catch { /* 沒有進行中的描寫 */ }
       try { w.pauseAnimation(); } catch { /* 沒有進行中的動畫 */ }
       writer.current = null;
     };
-  }, [data, mode, run]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [data, mode, run, narrate]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="writer">

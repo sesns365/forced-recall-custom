@@ -367,3 +367,16 @@ textarea { font: inherit; font-size: 1.3rem; border: 2px solid #94a3b8; border-r
 .share-side input { width: 100%; box-sizing: border-box; font-size: .9rem; }
 .actions .row { gap: 10px; }
 @media (max-width: 640px) { .intro { grid-template-columns: 1fr; } }
+
+/* ===== 老師專區 ===== */
+.teacher-area { display: grid; gap: 10px; align-content: start; }
+.fold { border: 2px solid #e2e8f0; border-radius: 14px; background: #fff; }
+.fold > summary { cursor: pointer; padding: 10px 14px; font-weight: 700; font-size: 1.1rem; list-style-position: inside; }
+.fold[open] > summary { border-bottom: 2px solid #e2e8f0; }
+.fold-body { padding: 10px 14px; display: grid; gap: 10px; }
+.fold-body > .box { border: 0; padding: 0; }
+.settings, .test-link, .test-setup, .export-box { display: grid; gap: 8px; }
+.export-box p { margin: 0; }
+.settings-line { margin: 0; font-size: .95rem; color: #1e3a8a; }
+.teacher-link { min-height: 32px; padding: 2px 10px; font-size: .85rem; color: #64748b; border-color: #cbd5e1; }
+.code-big { font-size: 2rem; width: 6em; text-align: center; }

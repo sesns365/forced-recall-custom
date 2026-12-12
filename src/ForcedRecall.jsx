@@ -12,14 +12,16 @@ import {
 } from './logic.js';
 import { loadStrokes } from './data.js';
 import { loadDone, saveDone, clearDone } from './store.js';
+import { addSession } from './records.js';
 import { speak } from './speech.js';
 
 const PEEK_SECONDS = 3;
 
 // 五大步驟：① 讀（字音、語詞、情境句）→ ② 拆（部件＋口訣）→ ③ 看（記住字形）
 // → ④ 蓋（遮住連寫 4 遍，中間不回饋）→ ⑤ 對（揭開核對，有錯再訂正）
-// 這台裝置在這張練習單已完成的字（progressKey 區分不同練習單）
-export default function ForcedRecall({ lesson, parts, progressKey }) {
+// 這台裝置、這個代號在這張練習單已完成的字（progressKey 區分不同練習單與代號）
+// 每個字練完存一筆紀錄（含 4 遍字跡與自我檢核），老師在後台匯出。
+export default function ForcedRecall({ lesson, parts, progressKey, seat, narrate = false, onFinished }) {
   const [doneChars, setDoneChars] = useState(() => loadDone(progressKey));
   // 回來練習時，從還沒完成的字開始；全部完成就到結束畫面
   const [entryIndex, setEntryIndex] = useState(() => {
@@ -141,8 +143,22 @@ export default function ForcedRecall({ lesson, parts, progressKey }) {
     setEntryIndex(i);
   }
 
-  // 只記錄「這個字完成了」，字跡不保存
   function save() {
+    try {
+      addSession({
+        id: crypto.randomUUID?.() ?? String(Date.now()),
+        at: new Date().toISOString(),
+        seat,
+        lesson: lesson.label,
+        char,
+        word: entry.word,
+        attempts: attempts.map((a, i) => ({ png: a.png, blank: a.blank, self: selfJudge[i], peeks: a.peeks ?? 0 })),
+        correction,
+      });
+    } catch {
+      setMessage('儲存失敗，瀏覽器儲存空間可能已滿，請老師到「老師專區」匯出紀錄。');
+      return;
+    }
     const done = new Set(doneChars).add(char);
     saveDone(progressKey, done);
     setDoneChars(done);
@@ -224,13 +240,14 @@ export default function ForcedRecall({ lesson, parts, progressKey }) {
           {strokeError && <p role="alert" className="warn">{strokeError}</p>}
           {!stroke && !strokeError && <p role="status">正在載入筆順…</p>}
           {stroke && subKey === 'watch' && (
-            <StrokeWriter key="watch" data={stroke} mode="watch" onDone={() => setSubDone((d) => ({ ...d, watch: true }))} />
+            <StrokeWriter key="watch" data={stroke} mode="watch" narrate={narrate} char={char} onDone={() => setSubDone((d) => ({ ...d, watch: true }))} />
           )}
           {stroke && subKey === 'practice' && (
             <PracticeWrite
               data={stroke}
               char={char}
               onDone={() => setSubDone((d) => ({ ...d, practice: true }))}
+              narrate={narrate}
             />
           )}
           {stroke && subKey === 'paint' && (
@@ -376,6 +393,12 @@ export default function ForcedRecall({ lesson, parts, progressKey }) {
       {step === 'done' && (
         <div className="stage">
           <h2>⭐ 這一節的 {lesson.entries.length} 個字都完成了！</h2>
+          {onFinished && (
+            <>
+              <p className="hint">接下來是隨堂測驗：開始後不能回來看字。</p>
+              <button type="button" className="primary big" onClick={onFinished}>開始隨堂測驗</button>
+            </>
+          )}
           <p className="hint">想再練哪一個字？</p>
           {charPicker}
           <button type="button" onClick={restart}>全部重新練習</button>

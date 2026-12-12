@@ -20,3 +20,21 @@ export const getList = (id) => loadLists().find((l) => l.id === id);
 export const loadDone = (key) => new Set(read(DONE + key, []));
 export const saveDone = (key, set) => write(DONE + key, [...set]);
 export const clearDone = (key) => localStorage.removeItem(DONE + key);
+
+// 這台裝置練過的練習單（保留／追蹤測驗可以直接選）
+const SEEN = 'recall-custom:seen';
+export const loadSeen = () => read(SEEN, []).filter((l) => l && l.key && Array.isArray(l.entries));
+export function rememberLesson(key, label, entries) {
+  const rest = loadSeen().filter((l) => l.key !== key);
+  write(SEEN, [{ key, label, entries, at: new Date().toISOString() }, ...rest].slice(0, 40));
+}
+
+// 老師設定（這台裝置）：分享練習單時一起放進連結
+const SETTINGS = 'recall-custom:settings';
+export const loadSettings = (defaults) => ({ ...defaults, ...read(SETTINGS, {}) });
+export const saveSettings = (s) => write(SETTINGS, s);
+
+// 代號：這台裝置目前的學生代號
+const CODE = 'recall-custom:code';
+export const loadSeat = () => localStorage.getItem(CODE) || '';
+export const saveSeat = (v) => { try { localStorage.setItem(CODE, v); } catch { /* 略過 */ } };
