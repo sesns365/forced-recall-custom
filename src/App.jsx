@@ -211,7 +211,6 @@ function Home({ seat }) {
         <details className="related">
           <summary>相關網站</summary>
           <ul>
-            <li><a href="https://sesns365.github.io/forced-recall-writing/" target="_blank" rel="noreferrer">「字」從心生</a></li>
             <li><a href="https://sesns365.github.io/hanzi-free-practice/" target="_blank" rel="noreferrer">自由練字板</a></li>
             <li><a href="https://sesns365.github.io/copybook/" target="_blank" rel="noreferrer">直式生字學習單製作工具</a></li>
             <li><a href="https://character-writing-support.sesns365.chatgpt.site/" target="_blank" rel="noreferrer">生字書寫練習網</a></li>
