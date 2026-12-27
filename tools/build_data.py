@@ -1,7 +1,7 @@
 """產生網站 public/ 的資料：課本生字、自動部件、分段字型。
 
 用法：python3 tools/build_data.py（需要 fontTools、brotli）
-- public/data/curriculum.json：南一、康軒、翰林各年級上學期課次與語詞（來自自由練字板）
+- public/data/curriculum.json：南一、康軒、翰林各年級上學期課次與語詞（來自自由練字板）、115 下學期（來自錯字搜查隊題庫）
 - public/data/parts.json：每個有筆順資料的字的部件（自動拆分），手工部件優先
 - public/fonts/kai-*.woff2 與 public/fonts/kai.css：教育部標準楷書，依字碼分段，瀏覽器只下載用到的段落
 """
@@ -20,6 +20,7 @@ STROKES = PUBLIC / 'strokes'
 
 PUBLISHERS = {'nanyi': '南一', 'kangxuan': '康軒', 'hanlin': '翰林'}
 GRADES = '一二三四五六'
+SEMESTERS = {'a': '上', 'b': '下'}
 
 # 康熙部首補充區的寫法換成小朋友熟悉的字
 LABEL_MAP = {'⺼': '月', '⺮': '竹', '⺊': '卜', '⺗': '㣺', '⻌': '辶', '⻏': '阝', '⻖': '阝', '⺍': '⺌', '吕': '呂'}
@@ -38,6 +39,8 @@ def blank_sentence(entry):
     sentence = entry.get('sentence') or ''
     if '[' not in sentence:
         return ''
+    if entry.get('blankChar'):  # 下學期資料已經只挖目標字
+        return sentence
     word = list(entry['word'])
     word[entry['targetIdx']] = '[  ]'
     return re.sub(r'\[\s*\]', ''.join(word), sentence, count=1)
@@ -54,11 +57,13 @@ def build_curriculum():
     lessons = [{'bookId': 'nanyi-5a', 'number': i + 1, 'title': re.sub(r'^五上_\d+\s*', '', k), 'entries': v}
                for i, (k, v) in enumerate(nanyi.items())]
     lessons += json.loads((SRC / 'multi-curriculum.json').read_text(encoding='utf-8'))
+    down = json.loads((SRC / 'down115-curriculum.json').read_text(encoding='utf-8'))
+    lessons += [{**l, 'entries': [{**e, 'blankChar': True} for e in l['entries']]} for l in down]
     for lesson in lessons:
-        pub, grade = re.match(r'(\w+)-(\d)a', lesson['bookId']).groups()
+        pub, grade, sem = re.match(r'(\w+)-(\d)([ab])', lesson['bookId']).groups()
         book = books.setdefault(lesson['bookId'], {
-            'id': lesson['bookId'], 'publisher': PUBLISHERS[pub], 'grade': int(grade),
-            'label': f'{PUBLISHERS[pub]}・{GRADES[int(grade) - 1]}上', 'lessons': []})
+            'id': lesson['bookId'], 'publisher': PUBLISHERS[pub], 'grade': int(grade), 'semester': SEMESTERS[sem],
+            'label': f'{PUBLISHERS[pub]}・{GRADES[int(grade) - 1]}{SEMESTERS[sem]}', 'lessons': []})
         seen = set()
         entries = []
         for e in lesson['entries']:
@@ -68,7 +73,7 @@ def build_curriculum():
             seen.add(key)
             entries.append(entry_out(e))
         book['lessons'].append({'number': lesson['number'], 'title': lesson['title'], 'entries': entries})
-    order = [f'{p}-{g}a' for p in PUBLISHERS for g in range(1, 7)]
+    order = [f'{p}-{g}{s}' for s in SEMESTERS for p in PUBLISHERS for g in range(1, 7)]
     out = [books[i] for i in order if i in books]
     for b in out:
         b['lessons'].sort(key=lambda l: l['number'])

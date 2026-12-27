@@ -27,13 +27,14 @@ function lessonChars(lesson) {
 
 export function BookPicker({ books, selected, onToggle, onAddAll }) {
   const [pick, setPick] = useState(() => {
-    try { return JSON.parse(localStorage.getItem(PICK_KEY)) || { pub: '南一', grade: 5, lesson: 0 }; } catch { return { pub: '南一', grade: 5, lesson: 0 }; }
+    try { return JSON.parse(localStorage.getItem(PICK_KEY)) || { pub: '南一', grade: 5, sem: '上', lesson: 0 }; } catch { return { pub: '南一', grade: 5, sem: '上', lesson: 0 }; }
   });
   useEffect(() => { try { localStorage.setItem(PICK_KEY, JSON.stringify(pick)); } catch { /* 略過 */ } }, [pick]);
-  const book = books.find((b) => b.publisher === pick.pub && b.grade === pick.grade);
+  const sem = pick.sem ?? '上'; // 舊版存的選擇沒有學期
+  const book = books.find((b) => b.publisher === pick.pub && b.grade === pick.grade && b.semester === sem);
   const lesson = book?.lessons[pick.lesson] ?? book?.lessons[0];
   const chars = lessonChars(lesson);
-  const grades = books.filter((b) => b.publisher === pick.pub).map((b) => b.grade);
+  const grades = books.filter((b) => b.publisher === pick.pub && b.semester === sem).map((b) => b.grade);
   return (
     <div className="book-picker">
       <div className="row left">
@@ -41,7 +42,10 @@ export function BookPicker({ books, selected, onToggle, onAddAll }) {
           {PUBLISHERS.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
         <select aria-label="年級" value={pick.grade} onChange={(e) => setPick({ ...pick, grade: Number(e.target.value), lesson: 0 })}>
-          {[1, 2, 3, 4, 5, 6].map((g) => <option key={g} value={g} disabled={!grades.includes(g)}>{GRADES[g - 1]}年級上學期</option>)}
+          {[1, 2, 3, 4, 5, 6].map((g) => <option key={g} value={g} disabled={!grades.includes(g)}>{GRADES[g - 1]}年級</option>)}
+        </select>
+        <select aria-label="學期" value={sem} onChange={(e) => setPick({ ...pick, sem: e.target.value, lesson: 0 })}>
+          {['上', '下'].map((s) => <option key={s} value={s}>{s}學期</option>)}
         </select>
         <select aria-label="課次" value={book ? Math.min(pick.lesson, book.lessons.length - 1) : 0} onChange={(e) => setPick({ ...pick, lesson: Number(e.target.value) })} disabled={!book}>
           {book?.lessons.map((l, i) => <option key={i} value={i}>第 {l.number} 課　{l.title}</option>)}
