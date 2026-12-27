@@ -38,6 +38,8 @@ def blank_sentence(entry):
     sentence = entry.get('sentence') or ''
     if '[' not in sentence:
         return ''
+    if entry.get('blankChar'):  # 例句沒有整個語詞，資料裡已經只挖目標字
+        return sentence
     word = list(entry['word'])
     word[entry['targetIdx']] = '[  ]'
     return re.sub(r'\[\s*\]', ''.join(word), sentence, count=1)

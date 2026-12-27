@@ -11,3 +11,4 @@ The source 襬 page describes 21 strokes but its XML contains 20 Stroke elements
 2026-11-07: 亻宀忄氵兹厷哏曬 assembled from strokes of MOE characters (你快江安雄滋咧很曝灑), outlines unchanged, horizontal translation only. See scripts/content/MOE-STROKES-SOURCES.md.
 
 2026-12-27: 115 學年度下學期（康軒、翰林）與翰林上學期 115 版生字新增 197 字：182 字取自 g0v/zh-stroke-data（教育部筆順資料），15 字（亢嗝椏洩璀璨秘窣窸箍粿覷譟跤隼）取自 stroke-order.learningweb.moe.edu.tw/dictView.jsp 內嵌 XML，同樣只換算座標與格式，筆形、筆順與軌跡未更動。
+2026-12-27: 南一 115 下學期與「埡」新增 126 字：114 字取自 g0v/zh-stroke-data，換算方式相同；12 字（埡忐忑晾浹癟籽臊蜒謐遢邋）該來源沒有，由其他教育部筆順字的部件平移或縮放組成，已和教育部標準楷書字型逐字比對外形。
